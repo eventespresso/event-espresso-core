@@ -9,7 +9,7 @@ use EventEspresso\PaymentMethods\PayPalCommerce\tools\logging\PayPalLogger;
 /**
  * Class ClientToken
  *
- * Generates and sends a GET seller onboarding status request using PayPal API.
+ * Requests the client token (access token) from PayPal API for the third party integration use.
  *
  * @package     Event Espresso
  * @subpackage  eea-paypal-commerce
@@ -32,13 +32,12 @@ class ClientToken extends ClientsApi
 
 
     /**
-     * Get the onboarding status and validate it.
+     * Request the client token and validate it.
      *
      * @return array
      */
     public function getToken(): array
     {
-        // Send GET request.
         $response = $this->api->sendRequest([], $this->request_url);
         return $this->validateResponse($response);
     }

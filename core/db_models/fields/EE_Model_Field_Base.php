@@ -2,6 +2,8 @@
 
 use EventEspresso\core\entities\interfaces\HasSchemaInterface;
 use EventEspresso\core\services\database\WpdbDataFormat;
+use EventEspresso\core\services\orm\model_field\ModelFieldNormalizer;
+use EventEspresso\core\services\orm\model_field\ModelFieldSanitizer;
 use EventEspresso\core\services\orm\model_field\SchemaFormat;
 use EventEspresso\core\services\orm\model_field\SchemaType;
 use EventEspresso\core\services\request\DataType;
@@ -24,6 +26,9 @@ use EventEspresso\core\services\request\DataType;
  */
 abstract class EE_Model_Field_Base implements HasSchemaInterface
 {
+    use ModelFieldNormalizer;
+    use ModelFieldSanitizer;
+
     /**
      * The alias for the table the column belongs to.
      */
@@ -111,15 +116,15 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
 
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
-        $this->_table_column  = $table_column;
-        $this->_nicename      = $nicename;
-        $this->_nullable      = $nullable;
+        $this->_table_column = $table_column;
+        $this->_nicename     = $nice_name;
+        $this->_nullable     = $nullable;
         $this->_default_value = $default_value;
     }
 
@@ -137,7 +142,7 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
         /**
          * allow for changing the defaults
          */
-        $this->_nicename      = apply_filters(
+        $this->_nicename = apply_filters(
             'FHEE__EE_Model_Field_Base___construct_finalize___nicename',
             $this->_nicename,
             $this
@@ -250,12 +255,15 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
      * the field's type. Eg, we may want to unserialize it, strip tags, etc. By default,
      * we simply return it.
      *
-     * @param mixed $value_of_field_on_model_object
+     * @param mixed $value the value set on the model object field
      * @return mixed
      */
-    public function prepare_for_get($value_of_field_on_model_object)
+    public function prepare_for_get($value)
     {
-        return $value_of_field_on_model_object;
+        if ($this->hasModelOutputNormalizer()) {
+            return $this->normalizeModelOutput($value);
+        }
+        return $value;
     }
 
 
@@ -264,12 +272,15 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
      * value to prepare it for insertion into the db. Generally this converts
      * the validated input on the model object into the format used in the DB.
      *
-     * @param mixed $value_of_field_on_model_object
+     * @param mixed $value the value set on the model object field
      * @return mixed
      */
-    public function prepare_for_use_in_db($value_of_field_on_model_object)
+    public function prepare_for_use_in_db($value)
     {
-        return $value_of_field_on_model_object;
+        if ($this->hasDatabaseInputNormalizer()) {
+            return $this->normalizeDatabaseInput($value);
+        }
+        return $value;
     }
 
 
@@ -281,12 +292,15 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
      * (once the value is on the model object, it may be used in other ways besides putting it into the DB
      * so it's best to validate it right away).
      *
-     * @param mixed $value_inputted_for_field_on_model_object
+     * @param mixed $value a new value that was provided for the model object field
      * @return mixed
      */
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
-        return $value_inputted_for_field_on_model_object;
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
+        return $value;
     }
 
 
@@ -295,12 +309,15 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
      * We may want to serialize the value, etc. By default, we return the value using prepare_for_set() method as that
      * is the one child classes will most often define.
      *
-     * @param mixed $value_found_in_db_for_model_object
+     * @param mixed $value a value that was just retrieved from the DB for the model object field
      * @return mixed
      */
-    public function prepare_for_set_from_db($value_found_in_db_for_model_object)
+    public function prepare_for_set_from_db($value)
     {
-        return $this->prepare_for_set($value_found_in_db_for_model_object);
+        if ($this->hasDatabaseOutputNormalizer()) {
+            return $this->normalizeDatabaseOutput($value);
+        }
+        return $this->prepare_for_set($value);
     }
 
 
@@ -310,12 +327,12 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
      * 2013, at 3:23pm" instead of
      * "8765678632", or any other modifications to how the value should be displayed, but not modified itself.
      *
-     * @param mixed $value_on_field_to_be_outputted
+     * @param mixed $value the model object field value to be displayed
      * @return mixed
      */
-    public function prepare_for_pretty_echoing($value_on_field_to_be_outputted)
+    public function prepare_for_pretty_echoing($value)
     {
-        return $value_on_field_to_be_outputted;
+        return $value;
     }
 
 
@@ -380,10 +397,10 @@ abstract class EE_Model_Field_Base implements HasSchemaInterface
 
 
     /**
-     * By default this returns the scalar default value that was sent in on the class prepped according to the class
-     * type as the default.  However, when there are schema properties, then the default property is setup to mirror
+     * By default, this returns the scalar default value that was sent in on the class prepped according to the class
+     * type as the default.  However, when there are schema properties, then the default property is set up to mirror
      * the property keys and correctly prepare the default according to that expected property value. The getSchema
-     * method validates whether the schema for default is setup correctly or not according to the schema type
+     * method validates whether the schema for default is set up correctly or not according to the schema type
      *
      * @return mixed
      */

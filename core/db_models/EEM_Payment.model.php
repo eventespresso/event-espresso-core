@@ -1,5 +1,9 @@
 <?php
 
+use EventEspresso\core\services\orm\model_field\normalizers\StripSlashesNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\TrustedSerializedDataNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\UntrustedSerializedDataNormalizer;
+
 /**
  * Payment Model
  *
@@ -180,6 +184,18 @@ class EEM_Payment extends EEM_Base implements EEMI_Payment
         ];
         $this->_model_chain_to_wp_user = 'Payment_Method';
         $this->_caps_slug              = 'transactions';
+        $this->_fields['Payment']['PAY_details']->addFieldNormalizers(
+            [
+                new StripSlashesNormalizer(),
+                new TrustedSerializedDataNormalizer()
+            ]
+        );
+        $this->_fields['Payment']['PAY_redirect_args']->addFieldNormalizers(
+            [
+                new StripSlashesNormalizer(),
+                new UntrustedSerializedDataNormalizer()
+            ]
+        );
         parent::__construct($timezone);
     }
 
@@ -347,5 +363,23 @@ class EEM_Payment extends EEM_Base implements EEMI_Payment
     public function declined_status()
     {
         return self::status_id_declined;
+    }
+
+
+    /**
+     * Whether a payment status is settled (approved, declined or cancelled). A pending or failed payment can
+     * still change when the processor reports it again.
+     *
+     * @param string $status
+     * @return bool
+     * @since 5.0.64
+     */
+    public function isFinalStatus(string $status): bool
+    {
+        return in_array(
+            $status,
+            [EEM_Payment::status_id_approved, EEM_Payment::status_id_declined, EEM_Payment::status_id_cancelled],
+            true
+        );
     }
 }

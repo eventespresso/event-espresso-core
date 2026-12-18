@@ -1,10 +1,8 @@
 /**
  * CSS for the Other Services admin pages
  */
- h3.service-settings-heading {
-	margin: 0;
-	margin-block-start: 1rem;
-	margin-block-end: 1rem;
-	padding-inline-start: 10px;
-	font-size: var(--ee-font-size-4xl);
- }
+.espresso-admin #post-body-content h2.ee-admin-settings-hdr.service-settings-heading {
+    color: var(--ee-font-color-light);
+    margin-block-start: var(--ee-margin-big);
+    padding-inline-start: 10px;
+}

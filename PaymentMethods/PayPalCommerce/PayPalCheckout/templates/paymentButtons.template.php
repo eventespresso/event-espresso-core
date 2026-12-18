@@ -7,8 +7,8 @@
  * @subpackage  eea-paypal-commerce
  *
  * Template arguments:
- * @type bool   $pm_slug    The payment method slug.
+ * @type string $pm_slug    The payment method slug.
  */
 
 ?>
-<div id="eep-<?php echo $pm_slug; ?>-payment-buttons" class="eep-ppc-payment-buttons"></div>
+<div id="eep-<?php echo esc_attr($pm_slug); ?>-payment-buttons" class="eep-ppc-payment-buttons"></div>

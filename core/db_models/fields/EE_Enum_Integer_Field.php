@@ -17,15 +17,20 @@ class EE_Enum_Integer_Field extends EE_Integer_Field
 
     /**
      * @param string  $table_column
-     * @param string  $nicename
+     * @param string  $nice_name
      * @param boolean $nullable
      * @param int     $default_value
      * @param array   $allowed_enum_values keys are values to be used in the DB, values are how they should be displayed
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value, array $allowed_enum_values)
-    {
+    public function __construct(
+        string $table_column,
+        string $nice_name,
+        bool $nullable,
+        $default_value,
+        array $allowed_enum_values
+    ) {
         $this->_allowed_enum_values = $allowed_enum_values;
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::OBJECT);
         $this->setDataType(DataType::INTEGER);
     }
@@ -51,47 +56,50 @@ class EE_Enum_Integer_Field extends EE_Integer_Field
      * When setting, just verify that the value being used matches what we've defined as allowable enum values.
      * If not, throw an error (but if WP_DEBUG is false, just set the value to default)
      *
-     * @param int $value_inputted_for_field_on_model_object
+     * @param int $value a new value that was provided for the model object field
      * @return int
      */
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
         $allowed_enum_values = $this->_allowed_enum_values();
         if (
-            $value_inputted_for_field_on_model_object !== null
-            && ! array_key_exists($value_inputted_for_field_on_model_object, $allowed_enum_values)
+            $value !== null
+            && ! array_key_exists($value, $allowed_enum_values)
         ) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
                 $msg  = sprintf(
                     esc_html__('System is assigning incompatible value "%1$s" to field "%2$s"', 'event_espresso'),
-                    $value_inputted_for_field_on_model_object,
+                    $value,
                     $this->_name
                 );
                 $msg2 = sprintf(
                     esc_html__('Allowed values for "%1$s" are "%2$s". You provided "%3$s"', 'event_espresso'),
                     $this->_name,
                     implode(', ', array_keys($allowed_enum_values)),
-                    $value_inputted_for_field_on_model_object
+                    $value
                 );
                 EE_Error::add_error("$msg||$msg2", __FILE__, __FUNCTION__, __LINE__);
             }
             return $this->get_default_value();
         }
-        return (int) $value_inputted_for_field_on_model_object;
+        return (int) $value;
     }
 
 
     /**
      * Gets the pretty version of the enum's value.
      *
-     * @param int | string $value_on_field_to_be_outputted
+     * @param int | string $value the model object field value to be displayed
      * @param string|null  $schema
      * @return string
      */
-    public function prepare_for_pretty_echoing($value_on_field_to_be_outputted, ?string $schema = null)
+    public function prepare_for_pretty_echoing($value, ?string $schema = null)
     {
         $options = $this->_allowed_enum_values();
-        return $options[ $value_on_field_to_be_outputted ] ?? $value_on_field_to_be_outputted;
+        return $options[ $value ] ?? $value;
     }
 
 

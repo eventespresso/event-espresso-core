@@ -237,20 +237,20 @@
 /** status failed **/
 .msg-status-MFL,
 .msg-status-MFL .check-column {
-    border-left-color: var(--ee-status-color-pink);  /* prev: #E44064 */
+    border-left-color: var(--ee-status-color-red);  /* prev: #E44064 */
 }
 .ee-status-legend-MFL {
-    background-color: var(--ee-status-color-pink);  /* prev: #E44064 */
+    background-color: var(--ee-status-color-red);  /* prev: #E44064 */
 }
 
 
 /** status debug ? **/
 .msg-status-MDO,
 .msg-status-MDO .check-column {
-    border-left-color: var(--ee-status-color-red);  /* prev: #D2D405 */;
+    border-left-color: var(--ee-status-color-dark-red);  /* prev: #D2D405 */;
 }
 .ee-status-legend-MDO {
-    background-color: var(--ee-status-color-red);  /* prev: #D2D405 */;
+    background-color: var(--ee-status-color-dark-red);  /* prev: #D2D405 */;
 }
 
 

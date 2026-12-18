@@ -10,13 +10,13 @@ class EE_Post_Content_Field extends EE_Text_Field_Base
 {
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::STRING);
     }
 
@@ -24,11 +24,14 @@ class EE_Post_Content_Field extends EE_Text_Field_Base
     /**
      * removes all tags which a WP Post wouldn't allow in its content normally
      *
-     * @param string $value
+     * @param string $value a new value that was provided for the model object field
      * @return string
      */
     public function prepare_for_set($value)
     {
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
         if (! current_user_can('unfiltered_html')) {
             $value = wp_kses("$value", wp_kses_allowed_html('post'));
         }
@@ -39,16 +42,16 @@ class EE_Post_Content_Field extends EE_Text_Field_Base
     /**
      * Runs the content through `the_content`, or if prepares the content for placing in a form input
      *
-     * @param string      $value_on_field_to_be_outputted
+     * @param string      $value the model object field value to be displayed
      * @param string|null $schema possible values: 'form_input' or null (if null, will run through 'the_content')
      * @return string
      * @throws EE_Error when WP_DEBUG is on and recursive calling is detected
      */
-    public function prepare_for_pretty_echoing($value_on_field_to_be_outputted, ?string $schema = null)
+    public function prepare_for_pretty_echoing($value, ?string $schema = null)
     {
         switch ($schema) {
             case 'form_input':
-                return parent::prepare_for_pretty_echoing($value_on_field_to_be_outputted, $schema);
+                return parent::prepare_for_pretty_echoing($value, $schema);
             case 'the_content':
                 if (doing_filter('the_content')) {
                     if (defined('WP_DEBUG') && WP_DEBUG) {
@@ -66,7 +69,7 @@ class EE_Post_Content_Field extends EE_Text_Field_Base
                         );
                     } else {
                         return $this->prepare_for_pretty_echoing(
-                            $value_on_field_to_be_outputted,
+                            $value,
                             'the_content_wp_core_only'
                         );
                     }
@@ -74,7 +77,7 @@ class EE_Post_Content_Field extends EE_Text_Field_Base
                 return apply_filters(
                     'the_content',
                     parent::prepare_for_pretty_echoing(
-                        $value_on_field_to_be_outputted,
+                        $value,
                         $schema
                     )
                 );
@@ -84,7 +87,7 @@ class EE_Post_Content_Field extends EE_Text_Field_Base
                 $return_value = apply_filters(
                     'the_content_wp_core_only',
                     parent::prepare_for_pretty_echoing(
-                        $value_on_field_to_be_outputted,
+                        $value,
                         $schema
                     )
                 );

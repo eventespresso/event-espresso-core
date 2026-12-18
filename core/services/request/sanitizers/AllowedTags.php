@@ -76,6 +76,7 @@ class AllowedTags
         'referrerpolicy'   => true,
         'rel'              => true,
         'required'         => true,
+        'role'             => true,
         'rows'             => true,
         'selected'         => true,
         'size'             => true,

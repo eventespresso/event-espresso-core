@@ -1,5 +1,8 @@
 <?php
 
+use EventEspresso\core\services\orm\model_field\normalizers\StripSlashesNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\TrustedSerializedDataNormalizer;
+
 /**
  * Extra Meta Model
  * This is meta info which can be potentially attached to any model with a integer primary key.
@@ -66,6 +69,12 @@ class EEM_Extra_Meta extends EEM_Base
             $this->_cap_restriction_generators[ $cap_context ] =
                 new EE_Restriction_Generator_Meta('EXM_key', 'EXM_value');
         }
+        $this->_fields['Extra_Meta']['EXM_value']->addFieldNormalizers(
+            [
+                new StripSlashesNormalizer(),
+                new TrustedSerializedDataNormalizer()
+            ]
+        );
         parent::__construct($timezone);
     }
 }

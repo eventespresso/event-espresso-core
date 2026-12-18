@@ -60,10 +60,8 @@ class EE_Simple_HTML_Validation_Strategy extends EE_Validation_Strategy_Base
      */
     public function validate($normalized_value)
     {
-        $allowedtags = $this->_get_allowed_tags();
         parent::validate($normalized_value);
-        $normalized_value_sans_tags = wp_kses((string) $normalized_value, $allowedtags);
-        if (strlen((string) $normalized_value) > strlen($normalized_value_sans_tags)) {
+        if ($this->containsDisallowedHtml((string) $normalized_value, $this->_get_allowed_tags())) {
             throw new EE_Validation_Error($this->get_validation_error_message(), 'complex_html_tags');
         }
     }

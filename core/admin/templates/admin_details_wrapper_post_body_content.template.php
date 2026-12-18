@@ -11,12 +11,12 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
 if (! empty($post_body_content)) :
     if ($add_page_frame && ! $is_ajax) {
         if (
-            strpos($post_body_content, 'class="padding"') === false
+            ! str_contains($post_body_content, 'class="padding"')
             || strpos($post_body_content, 'class="padding"') < 120
         ) {
             $post_body_content = '<div class="padding">' . $post_body_content . '</div>';
         }
-        if (strpos($post_body_content, '<div class="ee-admin-container">') === false) {
+        if (! str_contains($post_body_content, '<div class="ee-admin-container">')) {
             $post_body_content = '<div class="ee-admin-container">' . $post_body_content . '</div>';
         }
     }

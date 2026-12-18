@@ -13,7 +13,7 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
 
 ?>
 <div class="padding">
-    <h3><?php echo esc_html($category->category_name); ?></h3>
+    <h2 class="ee-admin-settings-hdr"><?php echo esc_html($category->category_name); ?></h2>
     <table class="ee-admin-two-column-layout form-table">
         <tbody>
             <tr>

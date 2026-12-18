@@ -9,24 +9,23 @@ use EventEspresso\core\services\request\DataType;
  */
 class EE_Float_Field extends EE_Model_Field_Base
 {
-    /**
-     * @var EE_Currency_Config
-     */
-    protected $currency;
+    protected EE_Currency_Config $currency;
 
 
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
+     * @throws EE_Error
+     * @throws ReflectionException
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
         $this->currency = EE_Config::instance()->currency instanceof EE_Currency_Config
             ? EE_Config::instance()->currency
             : new EE_Currency_Config();
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::NUMBER);
         $this->setDataType(DataType::FLOAT);
     }
@@ -38,56 +37,65 @@ class EE_Float_Field extends EE_Model_Field_Base
      * So if you want to pass in a string that NEEDS to interpret periods as decimal marks, typecast as float first.
      * Returns a float
      *
-     * @param float|string $number
+     * @param float|string $value a new value that was provided for the model object field
      * @return float
      */
-    public function prepare_for_set($number)
+    public function prepare_for_set($value)
     {
-        // remove whitespaces and thousands separators
-        if (is_string($number)) {
-            // scientific notation can just be cast as a float
-            if (strpos($number, 'e') || strpos($number, 'E')) {
-                return (float) $number;
-            }
-            $number = str_replace(
-                array(" ", $this->currency->thsnds),
-                "",
-                $number
-            );
-            // normalize it so periods are decimal marks (we don't care where you're from: we're talking PHP now)
-            $number = str_replace(
-                $this->currency->dec_mrk,
-                ".",
-                $number
-            );
-            // double-check there's absolutely nothing left on this string besides numbers
-            $number = preg_replace(
-                "/[^0-9,.]/",
-                "",
-                $number
-            );
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
         }
-        return (float) $number;
+        if (! is_string($value)) {
+            return (float) $value;
+        }
+        // scientific notation can just be cast as a float
+        if (strpos($value, 'e') || strpos($value, 'E')) {
+            return (float) $value;
+        }
+        // remove whitespaces and thousands separators
+        $value = str_replace(
+            [" ", $this->currency->thsnds],
+            "",
+            $value
+        );
+        // normalize it so periods are decimal marks (we don't care where you're from: we're talking PHP now)
+        $value = str_replace(
+            $this->currency->dec_mrk,
+            ".",
+            $value
+        );
+        // double-check there's absolutely nothing left on this string besides numbers
+        $value = preg_replace(
+            "/[^0-9,.]/",
+            "",
+            $value
+        );
+        return (float) $value;
     }
+
 
     /**
      * Returns the number formatted according to local custom (set by the country of the blog).
      *
-     * @param float $number
+     * @param float $value the model object field value to be displayed
      * @return string
      */
-    public function prepare_for_pretty_echoing($number, ?string $schema = null)
+    public function prepare_for_pretty_echoing($value, ?string $schema = null)
     {
         return number_format(
-            $number,
+            $value,
             $this->currency->dec_plc,
             $this->currency->dec_mrk,
             $this->currency->thsnds
         );
     }
 
-    public function prepare_for_set_from_db($number)
+
+    public function prepare_for_set_from_db($value)
     {
-        return (float) $number;
+        if ($this->hasDatabaseOutputNormalizer()) {
+            return $this->normalizeDatabaseOutput($value);
+        }
+        return (float) $value;
     }
 }

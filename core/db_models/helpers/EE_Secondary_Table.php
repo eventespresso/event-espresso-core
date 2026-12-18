@@ -8,9 +8,9 @@
  */
 class EE_Secondary_Table extends EE_Table_Base
 {
-    protected ?string $_extra_join_conditions;
+    protected ?string        $_extra_join_conditions;
 
-    protected ?string $_fk_on_table;
+    protected ?string        $_fk_on_table;
 
     protected ?EE_Table_Base $_table_to_join_with = null;
 
@@ -45,7 +45,7 @@ class EE_Secondary_Table extends EE_Table_Base
     }
 
 
-    public function _construct_finalize_set_table_to_join_with(EE_Table_Base $table)
+    public function _construct_finalize_set_table_to_join_with(EE_Table_Base $table): void
     {
         $this->_table_to_join_with = $table;
     }
@@ -80,7 +80,7 @@ class EE_Secondary_Table extends EE_Table_Base
      * @return string of SQL
      * @throws EE_Error
      */
-    public function get_join_sql($primary_table_alias_with_model_chain_prefix)
+    public function get_join_sql(string $primary_table_alias_with_model_chain_prefix): string
     {
         $table_name            = $this->get_table_name();
         $secondary_table_alias =
@@ -89,8 +89,9 @@ class EE_Secondary_Table extends EE_Table_Base
             ) . $this->get_table_alias();
         $other_table_pk        = $this->get_table_to_join_with()->get_pk_column();
         $fk                    = $this->get_fk_on_table();
-        $join_sql              =
-            " LEFT JOIN $table_name AS $secondary_table_alias ON $primary_table_alias_with_model_chain_prefix.$other_table_pk = $secondary_table_alias.$fk ";
+        $join_sql              = "
+        LEFT JOIN $table_name AS $secondary_table_alias
+            ON $primary_table_alias_with_model_chain_prefix.$other_table_pk = $secondary_table_alias.$fk ";
         if ($this->get_extra_join_conditions()) {
             $join_sql .= "AND " . $this->get_extra_join_conditions();
         }
@@ -105,10 +106,11 @@ class EE_Secondary_Table extends EE_Table_Base
      * " LEFT JOIN primary_table AS Primary ON ...".
      * This is useful if the secondary table is already included in the SQL, but the primary table is not yet.
      *
+     * @param string $secondary_table_alias_with_model_chain_prefix
      * @return string
      * @throws EE_Error
      */
-    public function get_inverse_join_sql($secondary_table_alias_with_model_chain_prefix)
+    public function get_inverse_join_sql(string $secondary_table_alias_with_model_chain_prefix): string
     {
         $primary_table_name  = $this->get_table_to_join_with()->get_table_name();
         $primary_table_alias =
@@ -117,8 +119,9 @@ class EE_Secondary_Table extends EE_Table_Base
             ) . $this->get_table_to_join_with()->get_table_alias();
         $primary_table_pk    = $this->get_table_to_join_with()->get_pk_column();// $this->get_pk_column();
         $fk                  = $this->get_fk_on_table();
-        $join_sql            =
-            " LEFT JOIN $primary_table_name AS $primary_table_alias ON $primary_table_alias.$primary_table_pk = $secondary_table_alias_with_model_chain_prefix.$fk ";
+        $join_sql            = "
+        LEFT JOIN $primary_table_name AS $primary_table_alias
+            ON $primary_table_alias.$primary_table_pk = $secondary_table_alias_with_model_chain_prefix.$fk ";
         if ($this->get_extra_join_conditions()) {
             $join_sql .= "AND " . $this->get_extra_join_conditions();
         }
@@ -133,10 +136,10 @@ class EE_Secondary_Table extends EE_Table_Base
      * @return string             SQL to return
      * @throws EE_Error
      */
-    public function get_select_join_limit_join($limit)
+    public function get_select_join_limit_join($limit): string
     {
         // first get the select
-        $select   = $this->get_select_join_limit($limit);
+        $select = $this->get_select_join_limit($limit);
         return $this->get_join_sql($select);
     }
 
@@ -144,21 +147,21 @@ class EE_Secondary_Table extends EE_Table_Base
     /**
      * @throws EE_Error
      */
-    public function get_fully_qualified_fk_column()
+    public function get_fully_qualified_fk_column(): string
     {
         $table_alias = $this->get_table_alias();
         $fk          = $this->get_fk_on_table();
-        return $table_alias . '.' . $fk;
+        return "$table_alias.$fk";
     }
 
 
     /**
      * @throws EE_Error
      */
-    public function get_fully_qualified_pk_on_fk_table()
+    public function get_fully_qualified_pk_on_fk_table(): string
     {
         $table_alias = $this->get_table_to_join_with()->get_table_alias();
         $pk          = $this->get_table_to_join_with()->get_pk_column();
-        return $table_alias . '.' . $pk;
+        return "$table_alias.$pk";
     }
 }

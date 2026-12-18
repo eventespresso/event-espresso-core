@@ -6,6 +6,7 @@ use EE_Error;
 use EE_Country;
 use EE_Line_Item;
 use EE_Payment;
+use EE_Registry;
 use EE_State;
 use EE_Transaction;
 use EEM_Country;
@@ -73,6 +74,13 @@ class CreateOrder extends OrdersApi
     protected array $billing_info;
 
     /**
+     * Which payment source this order is for ('paypal' wallet or 'card' for advanced card fields).
+     *
+     * @var string
+     */
+    protected string $payment_source = Domain::PAYMENT_SOURCE_PAYPAL;
+
+    /**
      * Transaction this order is for.
      *
      * @var EE_Transaction
@@ -109,6 +117,31 @@ class CreateOrder extends OrdersApi
         $this->sanitizeRequestParameters($billing_info);
         $this->gateway_data_formatter = $gateway_data_formatter;
         $this->setPaymentPlaceholder();
+    }
+
+
+    /**
+     * Set the payment source this order is for ('paypal' or 'card').
+     *
+     * @param string $payment_source
+     * @return void
+     */
+    public function setPaymentSource(string $payment_source): void
+    {
+        $this->payment_source = $payment_source === Domain::PAYMENT_SOURCE_CARD
+            ? Domain::PAYMENT_SOURCE_CARD
+            : Domain::PAYMENT_SOURCE_PAYPAL;
+    }
+
+
+    /**
+     * The normalized payment source this order is for ('paypal' or 'card').
+     *
+     * @return string
+     */
+    public function paymentSource(): string
+    {
+        return $this->payment_source;
     }
 
 
@@ -250,6 +283,23 @@ class CreateOrder extends OrdersApi
                 ],
             ];
         }
+        // For advanced card (ACDC) orders, use a card payment source with 3D Secure verification.
+        // SCA_WHEN_REQUIRED triggers the challenge only where a regional mandate (e.g. PSD2) requires it.
+        if ($this->payment_source === Domain::PAYMENT_SOURCE_CARD) {
+            // Where PayPal falls back to a full-page 3DS redirect, return the buyer to the checkout page.
+            $checkout_url                 = EE_Registry::instance()->CFG->core->reg_page_url() ?: get_site_url();
+            $parameters['payment_source'] = [
+                'card' => [
+                    'attributes'         => [
+                        'verification' => ['method' => 'SCA_WHEN_REQUIRED'], // Or use the ['method' => 'SCA_ALWAYS']
+                    ],
+                    'experience_context' => [
+                        'return_url' => $checkout_url,
+                        'cancel_url' => $checkout_url,
+                    ],
+                ],
+            ];
+        }
         return $parameters;
     }
 
@@ -272,7 +322,11 @@ class CreateOrder extends OrdersApi
                 && $line_item->OBJ_type() !== 'Promotion'
                 && $line_item->quantity() > 0
             ) {
-                $item_money    = CurrencyManager::normalizeValue($line_item->unit_price());
+                // A percent line item has a unit price of 0 and its amount only in its total.
+                $is_percent    = $line_item->is_percent();
+                $item_money    = CurrencyManager::normalizeValue(
+                    $is_percent ? $line_item->pretaxTotal() : $line_item->unit_price()
+                );
                 $line_items [] = [
                     'name'        => substr(
                         wp_strip_all_tags(
@@ -281,7 +335,7 @@ class CreateOrder extends OrdersApi
                         0,
                         125
                     ),
-                    'quantity'    => $line_item->quantity(),
+                    'quantity'    => $is_percent ? 1 : $line_item->quantity(),
                     'description' => substr(
                         wp_strip_all_tags(
                             $this->gateway_data_formatter->formatLineItemDesc($line_item, $this->payment)

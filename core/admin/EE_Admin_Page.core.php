@@ -1909,7 +1909,9 @@ abstract class EE_Admin_Page extends EE_Base implements InterminableInterface
 
         add_filter(
             'admin_body_class',
-            function (string $classes) use ($page_class): string {
+            function ($classes) use ($page_class): string {
+                // Another callback may return null.
+                $classes = (string) $classes;
                 if ($page_class && ! str_contains($classes, $page_class)) {
                     $classes .= " $page_class";
                 }

@@ -4,6 +4,9 @@
  * @var string[] $reg_status_array
  * @var array    $template_args
  */
+
+use EventEspresso\core\services\request\sanitizers\AllowedTags;
+
 ?>
 <div class="padding">
     <table class="ee-admin-two-column-layout form-table">

@@ -1,0 +1,1 @@
+<?php return array('dependencies' => array('eventespresso-ioc', 'react'), 'version' => 'daaf18b2ab599e3229f1f5f97d3378d5');

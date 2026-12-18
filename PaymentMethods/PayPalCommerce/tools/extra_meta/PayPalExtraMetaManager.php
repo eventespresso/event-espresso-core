@@ -40,16 +40,16 @@ class PayPalExtraMetaManager
     {
         $post_params = LoaderFactory::getLoader()->getShared(RequestInterface::class)->postParams();
         if (
-            ! PayPalExtraMetaManager::$pay_pal_extra_meta instanceof PayPalExtraMeta
-            || PayPalExtraMetaManager::$pay_pal_extra_meta->pm->slug() !== $paypal_pm->slug()
+            ! self::$pay_pal_extra_meta instanceof PayPalExtraMeta
+            || self::$pay_pal_extra_meta->pm->slug() !== $paypal_pm->slug()
             || (! empty($post_params['sandbox_mode'])
                 && in_array($post_params['sandbox_mode'], ['0', '1'], true)
                 && $paypal_pm->debug_mode() !== (bool) $post_params['sandbox_mode']
             )
         ) {
-            PayPalExtraMetaManager::$pay_pal_extra_meta = new PayPalExtraMeta($paypal_pm);
+            self::$pay_pal_extra_meta = new PayPalExtraMeta($paypal_pm);
         }
-        return PayPalExtraMetaManager::$pay_pal_extra_meta;
+        return self::$pay_pal_extra_meta;
     }
 
 
@@ -60,13 +60,13 @@ class PayPalExtraMetaManager
      */
     public static function encryptor(): OpenSSLEncryption
     {
-        if (! PayPalExtraMetaManager::$encryptor instanceof OpenSSLEncryption) {
-            PayPalExtraMetaManager::$encryptor = LoaderFactory::getLoader()->getShared(
+        if (! self::$encryptor instanceof OpenSSLEncryption) {
+            self::$encryptor = LoaderFactory::getLoader()->getShared(
                 OpenSSLEncryption::class,
                 [new Base64Encoder()]
             );
         }
-        return PayPalExtraMetaManager::$encryptor;
+        return self::$encryptor;
     }
 
 
@@ -87,6 +87,7 @@ class PayPalExtraMetaManager
             $option_name === Domain::META_KEY_ACCESS_TOKEN
             || $option_name === Domain::META_KEY_PARTNER_MERCHANT_ID
             || $option_name === Domain::META_KEY_CLIENT_SECRET
+            || $option_name === Domain::META_KEY_CLIENT_TOKEN
         ) {
             $option_value = PayPalExtraMetaManager::decryptString($option_value, $paypal_pm);
         }
@@ -270,6 +271,37 @@ class PayPalExtraMetaManager
 
 
     /**
+     * Save the client token and its expiration date.
+     *
+     * @param EE_Payment_Method $paypal_pm
+     * @param array             $response
+     * @return bool
+     * @throws EE_Error
+     * @throws ReflectionException
+     */
+    public static function savePartnerClientToken(EE_Payment_Method $paypal_pm, array $response): bool
+    {
+        // Don't want to try saving data that doesn't exist.
+        if (empty($response[ Domain::API_KEY_CLIENT_TOKEN ]) || empty($response[ Domain::API_KEY_EXPIRES_IN ])) {
+            return false;
+        }
+        try {
+            $paypal_data = [
+                Domain::META_KEY_CLIENT_TOKEN            => PayPalExtraMetaManager::encryptString(
+                    $response[ Domain::API_KEY_CLIENT_TOKEN ],
+                    $paypal_pm
+                ),
+                Domain::META_KEY_CLIENT_TOKEN_EXPIRES_IN => time() + (int) sanitize_key($response[ Domain::API_KEY_EXPIRES_IN ]),
+            ];
+        } catch (Exception $e) {
+            PayPalLogger::errorLog($e->getMessage(), ['trace' => $e->getTrace()], $paypal_pm);
+            return false;
+        }
+        return PayPalExtraMetaManager::savePmOptions($paypal_pm, $paypal_data);
+    }
+
+
+    /**
      * Save merchant/seller API credentials.
      *
      * @param EE_Payment_Method $paypal_pm
@@ -305,8 +337,8 @@ class PayPalExtraMetaManager
      */
     public static function parseAndSaveOptions(EE_Payment_Method $paypal_pm, array $data, array $get_params): bool
     {
-        $allowed_checkout_type = 'express_checkout';
-        // Did the merchant onboard with PPCP enabled or no.
+        $allowed_checkout_type = Domain::CHECKOUT_TYPE_EXPRESS;
+        // Did the merchant onboard with PPCP enabled or no. ('PPCP'/'PPCP_CUSTOM' are PayPal API values, not our setting.)
         if (! empty($get_params['selected_payment']) && $get_params['selected_payment'] === 'PPCP') {
             // Make sure that merchant's account really supports advanced card fields (included in the PPCP scope).
             // Has to include "PPCP_CUSTOM" product for ACDC support. "EXPRESS_CHECKOUT" otherwise.
@@ -314,7 +346,7 @@ class PayPalExtraMetaManager
                 foreach ($data['response']['products'] as $product) {
                     if ($product['name'] === 'PPCP_CUSTOM') {
                         // This merchant has PPCP in the products list, so we can enable both (all supported) checkout types.
-                        $allowed_checkout_type = 'all';
+                        $allowed_checkout_type = Domain::CHECKOUT_TYPE_ALL;
                         break;
                     }
                 }

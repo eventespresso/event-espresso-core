@@ -5,24 +5,34 @@ use EventEspresso\core\services\request\DataType;
 
 class EE_Primary_Key_Int_Field extends EE_Primary_Key_Field_Base
 {
-    public function __construct($table_column, $nicename)
+    /**
+     * @param string $table_column
+     * @param string $nice_name
+     */
+    public function __construct(string $table_column, string $nice_name)
     {
-        parent::__construct($table_column, $nicename, 0);
+        parent::__construct($table_column, $nice_name, 0);
         $this->setSchemaType(SchemaType::INTEGER);
         $this->setDataType(DataType::INTEGER);
     }
 
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
-        if ($this->is_model_obj_of_type_pointed_to($value_inputted_for_field_on_model_object)) {
-            $value_inputted_for_field_on_model_object = $value_inputted_for_field_on_model_object->ID();
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
         }
-        return absint($value_inputted_for_field_on_model_object);
+        if ($this->is_model_obj_of_type_pointed_to($value)) {
+            $value = $value->ID();
+        }
+        return absint($value);
     }
 
-    public function prepare_for_set_from_db($value_found_in_db_for_model_object)
+    public function prepare_for_set_from_db($value)
     {
-        return intval($value_found_in_db_for_model_object);
+        if ($this->hasDatabaseOutputNormalizer()) {
+            return $this->normalizeDatabaseOutput($value);
+        }
+        return intval($value);
     }
 
     public function is_auto_increment(): bool

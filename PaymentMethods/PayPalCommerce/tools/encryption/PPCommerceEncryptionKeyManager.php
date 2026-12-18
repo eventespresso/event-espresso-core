@@ -42,11 +42,15 @@ class PPCommerceEncryptionKeyManager extends EncryptionKeyManager
     public function __construct(Base64Encoder $base64_encoder)
     {
         // Register a production key.
-        parent::__construct($base64_encoder, self::PRODUCTION_ENCRYPTION_KEY_ID, self::ENCRYPTION_KEYS_ID);
+        parent::__construct(
+            $base64_encoder,
+            PPCommerceEncryptionKeyManager::PRODUCTION_ENCRYPTION_KEY_ID,
+            PPCommerceEncryptionKeyManager::ENCRYPTION_KEYS_ID
+        );
 
         // Now add the sandbox key if it doesn't exist.
-        if (! $this->encryptionKeyExists(self::SANDBOX_ENCRYPTION_KEY_ID)) {
-            $this->addEncryptionKey(self::SANDBOX_ENCRYPTION_KEY_ID);
+        if (! $this->encryptionKeyExists(PPCommerceEncryptionKeyManager::SANDBOX_ENCRYPTION_KEY_ID)) {
+            $this->addEncryptionKey(PPCommerceEncryptionKeyManager::SANDBOX_ENCRYPTION_KEY_ID);
         }
     }
 }

@@ -545,10 +545,10 @@ class Maintenance_Admin_Page extends EE_Admin_Page
         header('Content-Disposition: attachment');
         header("Content-Disposition: attachment; filename=system_status_" . sanitize_key(site_url()) . ".html");
         $output = '<style>table{border:1px solid darkgrey;}td{vertical-align:top}</style>';
-        $output .= '<h1>' . sprintf(
+        $output .= '<h2 class="ee-admin-settings-hdr">' . sprintf(
             __('System Information for %1$s', 'event_espresso'),
             esc_url_raw(site_url())
-        ) . '</h1>';
+        ) . '</h2>';
         $output .= EEH_Template::layout_array_as_table($status_info);
         echo esc_html($output);
         die;
@@ -825,7 +825,9 @@ class Maintenance_Admin_Page extends EE_Admin_Page
                     'subsections'     => [
                         'title'                  => new EE_Form_Section_HTML(
                             EEH_HTML::h2(
-                                esc_html__('Datetime Offset Tool', 'event_espresso')
+                                esc_html__('Datetime Offset Tool', 'event_espresso'),
+                                '',
+                                'ee-admin-settings-hdr'
                             )
                         ),
                         'explanation'            => new EE_Form_Section_HTML(

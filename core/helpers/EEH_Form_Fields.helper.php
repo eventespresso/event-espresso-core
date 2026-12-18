@@ -863,7 +863,7 @@ class EEH_Form_Fields
               . self::prep_answer($required_text, $use_html_entities)
               . '</div>'
             : '';
-        $label_class       = (string) $QFI->get('label_class');
+        $label_class       = (string) $QFI->get_meta('label_class');
         $label_class       = $label_class ? "{$label_class} espresso-form-input-lbl" : 'espresso-form-input-lbl';
         $QST_options       = $QFI->options(true, $answer);
         $options           = is_array($QST_options) ? self::prep_answer_options($QST_options) : [];
@@ -987,16 +987,20 @@ class EEH_Form_Fields
         string $question,
         string $required_text = '',
         string $required_label = '',
-        string $name = '',
+        string $input_id = '',
         string $label_class = '',
-        bool $filter = true
+        bool $filter = true,
+        string $label_id = ''
     ): string {
-        $for   = ! empty($name) ? " for='{$name}'" : '';
-        $class = ! empty($label_class) ? " class='{$label_class}'" : '';
+        $id    = $label_id !== '' ? " id='$label_id'" : '';
+        $for   = $input_id !== '' ? " for='$input_id'" : '';
+        $class = ! empty($label_class) ? " class='$label_class'" : '';
         $label = self::prep_question($question) . $required_label;
+        // a label with no input to point at is invalid, so a group label is a span
+        $tag   = $input_id !== '' ? 'label' : 'span';
         $label_html = "
             {$required_text}
-            <label{$for}{$class}>{$label}</label>";
+            <$tag$id$for$class>$label</$tag>";
         // filter label but ensure required text comes before it
         return $filter
             ? apply_filters('FHEE__EEH_Form_Fields__label_html', $label_html, $required_text)
@@ -1011,10 +1015,11 @@ class EEH_Form_Fields
         string $required_text = '',
         string $required_label = '',
         string $label_class = '',
-        string $name = ''
+        string $input_id = '',
+        string $label_id = ''
     ): string {
         return $add_mobile_label
-            ? self::label($question, $required_text, $required_label, $name, $label_class, false)
+            ? self::label($question, $required_text, $required_label, $input_id, $label_class, false, $label_id)
             : '';
     }
 
@@ -1066,14 +1071,14 @@ class EEH_Form_Fields
         $class .= ! empty($required['class']) ? ' ' . $required['class'] : '';
         $extra_attributes = apply_filters('FHEE__EEH_Form_Fields__additional_form_field_attributes', $extra_attributes);
 
-        $label_html = self::label($question, $required_text, $required['label'], $name, $label_class);
+        $label_html = self::label($question, $required_text, $required['label'], $id, $label_class);
         $mobile_label = self::mobileLabel(
             $add_mobile_label,
             $question,
             $required_text,
             $required['label'],
             $label_class,
-            $name
+            $id
         );
 
         $input_html = $mobile_label . '
@@ -1140,14 +1145,14 @@ class EEH_Form_Fields
         $class     .= ! empty($required['class']) ? ' ' . $required['class'] : '';
         $extra     = apply_filters('FHEE__EEH_Form_Fields__additional_form_field_attributes', '');
 
-        $label_html   = self::label($question, $required_text, $required['label'], $name, $label_class);
+        $label_html   = self::label($question, $required_text, $required['label'], $id, $label_class);
         $mobile_label = self::mobileLabel(
             $add_mobile_label,
             $question,
             $required_text,
             $required['label'],
             $label_class,
-            $name
+            $id
         );
 
         $input_html = $mobile_label
@@ -1212,14 +1217,14 @@ class EEH_Form_Fields
         $class = self::appendInputSizeClass($class, $options);
         $extra     = apply_filters('FHEE__EEH_Form_Fields__additional_form_field_attributes', '');
 
-        $label_html   = self::label($question, $required_text, $required['label'], $name, $label_class);
+        $label_html   = self::label($question, $required_text, $required['label'], $id, $label_class);
         $mobile_label = self::mobileLabel(
             $add_mobile_label,
             $question,
             $required_text,
             $required['label'],
             $label_class,
-            $name
+            $id
         );
 
         $input_html = $mobile_label
@@ -1378,17 +1383,24 @@ class EEH_Form_Fields
         $class       = ! empty($class) ? $class : 'espresso-radio-btn-inp';
         $extra       = apply_filters('FHEE__EEH_Form_Fields__additional_form_field_attributes', '');
 
-        $label_html = self::label($question, $required_text, $required['label'], '', $label_class);
-        $mobile_label = self::mobileLabel(
+        // the group has no single input for a label to point at, so the list references the label
+        $label_id        = "$id-lbl";
+        $mobile_label_id = "$id-mobile-lbl";
+        $label_html      = self::label($question, $required_text, $required['label'], '', $label_class, true, $label_id);
+        $mobile_label    = self::mobileLabel(
             $add_mobile_label,
             $question,
             $required_text,
             $required['label'],
-            $label_class
+            $label_class,
+            '',
+            $mobile_label_id
         );
+        $labelled_by     = $add_mobile_label ? $mobile_label_id : $label_id;
 
         $input_html = $mobile_label
-            . '<ul id="' . $id . '-ul" class="espresso-radio-btn-options-ul ' . $class . '-ul">';
+            . '<ul id="' . $id . '-ul" class="espresso-radio-btn-options-ul ' . $class . '-ul" '
+            . 'role="radiogroup" aria-labelledby="' . $labelled_by . '">';
 
         $class .= ! empty($system_ID) ? ' ' . $system_ID : '';
         $class .= ! empty($required['class']) ? ' ' . $required['class'] : '';
@@ -1489,17 +1501,23 @@ class EEH_Form_Fields
         $class       = empty($class) ? 'espresso-radio-btn-inp' : $class;
         $extra       = apply_filters('FHEE__EEH_Form_Fields__additional_form_field_attributes', '');
 
-        $label_html   = self::label($question, $required_text, $required['label'], '', $label_class);
-        $mobile_label = self::mobileLabel(
+        $label_id        = "$id-lbl";
+        $mobile_label_id = "$id-mobile-lbl";
+        $label_html      = self::label($question, $required_text, $required['label'], '', $label_class, true, $label_id);
+        $mobile_label    = self::mobileLabel(
             $add_mobile_label,
             $question,
             $required_text,
             $required['label'],
-            $label_class
+            $label_class,
+            '',
+            $mobile_label_id
         );
+        $labelled_by     = $add_mobile_label ? $mobile_label_id : $label_id;
 
         $input_html = $mobile_label
-            . '<ul id="' . $id . '-ul" class="espresso-checkbox-options-ul ' . $class . '-ul">';
+            . '<ul id="' . $id . '-ul" class="espresso-checkbox-options-ul ' . $class . '-ul" '
+            . 'role="group" aria-labelledby="' . $labelled_by . '">';
 
         $class .= ! empty($system_ID) ? ' ' . $system_ID : '';
         $class .= ! empty($required['class']) ? ' ' . $required['class'] : '';
@@ -1583,14 +1601,14 @@ class EEH_Form_Fields
         $class = self::appendInputSizeClass($class, $answer);
         $extra     = apply_filters('FHEE__EEH_Form_Fields__additional_form_field_attributes', '');
 
-        $label_html   = self::label($question, $required_text, $required['label'], '', $label_class);
+        $label_html   = self::label($question, $required_text, $required['label'], $id, $label_class);
         $mobile_label = self::mobileLabel(
             $add_mobile_label,
             $question,
             $required_text,
             $required['label'],
             $label_class,
-            $name
+            $id
         );
 
         $input_html = $mobile_label

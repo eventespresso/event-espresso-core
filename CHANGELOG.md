@@ -6,6 +6,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Releases
 
+### 5.0.64
+
+#### Added
+ - [New/CORE: Gateway-agnostic inbound webhook route (ee-webhooks/v1/payments) (#2295)](https://github.com/eventespresso/cafe/pull/2295)
+ - [Advanced Registration Forms: conditional logic on question groups (#2520)](https://github.com/eventespresso/cafe/pull/2520)
+
+#### Fixed
+ - [Fix fatal error on EE admin pages when another plugins body class filter returns null (#2511)](https://github.com/eventespresso/cafe/pull/2511)
+ - [Fix PayPal Commerce Connect button and error log fallback (#2536)](https://github.com/eventespresso/cafe/pull/2536)
+ - [Fix HTML textarea validation on WordPress 7.2 (#2524)](https://github.com/eventespresso/cafe/pull/2524)
+ - [Send percentage line items to PayPal Commerce with their amount (#2541)](https://github.com/eventespresso/cafe/pull/2541)
+ - [Fix PayPal Checkout orders rejected as another checkout (#2512)](https://github.com/eventespresso/cafe/pull/2512)
+
+#### Changed
+ - [PPC. Add 3DS support (#2303)](https://github.com/eventespresso/cafe/pull/2303)
+ - [Fix Cafe Deploy Script Name for Ticket Dependencies (Barista#1546) (#2525)](https://github.com/eventespresso/cafe/pull/2525)
+ - [Promotions admin with default styles and the event editor panel (#2528)](https://github.com/eventespresso/cafe/pull/2528)
+ - [Admin UI CSS tweaks, responsive list tables and form label fixes (#2548)](https://github.com/eventespresso/cafe/pull/2548)
+
+
+
+#### Security
+ - [Sec: keep answer values as text on set to block object injection (#2516)](https://github.com/eventespresso/cafe/pull/2516)
+
+
+
 ### 5.0.63
 
 #### Added

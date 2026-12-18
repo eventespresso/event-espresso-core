@@ -8,7 +8,6 @@
 
 <a id="other-attendees"></a>
 <div id="admin-primary-mbox-dv" class="admin-primary-mbox-dv">
-    <br />
     <?php echo esc_html($attendee_notice); ?>
     <?php if (! empty($attendees)) : ?>
         <div class="admin-primary-mbox-tbl-wrap">

@@ -119,7 +119,7 @@ class OnboardingForm extends EE_Form_Section_Proper
         // Also tell the script about each instance of this PM.
         $pm_versions = $pm_dialogs = [];
         $active_payment_methods = EEM_Payment_Method::instance()->get_all_active(
-            EEM_Payment_Method::scope_cart,
+            '',
             [['PMD_slug' => ['LIKE', '%' . Domain::PM_SLUG . '%']]]
         );
         foreach ($active_payment_methods as $payment_method) {

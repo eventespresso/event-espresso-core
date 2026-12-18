@@ -11,25 +11,31 @@ class EE_Integer_Field extends EE_Model_Field_Base
 {
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::INTEGER);
         $this->setDataType(DataType::INTEGER);
     }
 
 
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
-        return intval($value_inputted_for_field_on_model_object);
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
+        return intval($value);
     }
 
-    public function prepare_for_set_from_db($value_inputted_for_field_on_model_object)
+    public function prepare_for_set_from_db($value)
     {
-        return intval($value_inputted_for_field_on_model_object);
+        if ($this->hasDatabaseOutputNormalizer()) {
+            return $this->normalizeDatabaseOutput($value);
+        }
+        return intval($value);
     }
 }

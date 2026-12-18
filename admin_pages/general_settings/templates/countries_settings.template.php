@@ -18,13 +18,13 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
         echo EEH_Template::get_help_tab_link('country_select_info'); // already escaped
         ?>
     </h2>
-    <table class="ee-admin-two-column-layout form-table">
+    <table id="country-admin-settings-tbl" class="ee-admin-two-column-layout form-table">
         <tbody>
         <?php echo EEH_Form_Fields::generate_form_input($countries); // already escaped ?>
         </tbody>
     </table>
     <br/>
-    <p>
+    <p class="description">
         <?php esc_html_e(
             'The country that is selected above will populate the Country Details settings and the options for States/Provinces. This information will be used throughout Event Espresso including for registration purposes and how currency is displayed. If you make a change to the country on this page, it is important that you also update your Contact Information on the Your Organization tab.',
             'event_espresso'

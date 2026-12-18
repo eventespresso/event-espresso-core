@@ -1,5 +1,10 @@
 <?php
 
+use EventEspresso\core\services\orm\model_field\normalizers\SimpleHtmlNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\StripSlashesNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\UntrustedSerializedDataNormalizer;
+use EventEspresso\core\services\orm\model_field\sanitizers\SerializedClassSanitizer;
+
 /**
  * Attendee Model
  *
@@ -73,6 +78,14 @@ class EEM_Answer extends EEM_Base
         ];
         $this->_model_chain_to_wp_user = 'Registration.Event';
         $this->_caps_slug              = 'registrations';
+        $this->_fields['Answer']['ANS_value']->addFieldSanitizer(new SerializedClassSanitizer());
+        $this->_fields['Answer']['ANS_value']->addFieldNormalizers(
+            [
+                new StripSlashesNormalizer(),
+                new UntrustedSerializedDataNormalizer(),
+                new SimpleHtmlNormalizer()
+            ]
+        );
         parent::__construct($timezone);
     }
 

@@ -1,24 +1,19 @@
 <?php
 
 use EventEspresso\core\domain\values\session\SessionLifespan;
-use EventEspresso\core\exceptions\InvalidDataTypeException;
-use EventEspresso\core\exceptions\InvalidInterfaceException;
+use EventEspresso\core\services\request\sanitizers\AllowedTags;
 
 /**
  * Transactions Table class
  *
- * @package                   Event Espresso
- * @subpackage                includes/admin_screens/Transactions_List_Table.class.php
- * @author                    Brent Christensen
+ * @package     Event Espresso
+ * @subpackage  includes/admin_screens/Transactions_List_Table.class.php
+ * @author      Brent Christensen
+ * @property Transactions_Admin_Page $_admin_page
  */
 class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
 {
-    /**
-     * @var SessionLifespan $session_lifespan
-     */
-    private $session_lifespan;
-
-    private $_status;
+    private SessionLifespan $session_lifespan;
 
 
     /**
@@ -29,17 +24,17 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
     {
         parent::__construct($admin_page);
         $this->session_lifespan = $lifespan;
-        $this->_status = $this->_admin_page->get_transaction_status_array();
     }
 
 
     /**
-     *_setup_data
+     * @throws EE_Error
+     * @throws ReflectionException
      */
     protected function _setup_data()
     {
-        $this->_data = $this->_admin_page->get_transactions($this->_per_page);
-        $status = ! empty($this->_req_data['status']) ? $this->_req_data['status'] : 'all';
+        $this->_data           = $this->_admin_page->get_transactions($this->_per_page);
+        $status                = ! empty($this->_req_data['status']) ? $this->_req_data['status'] : 'all';
         $this->_all_data_count = $this->_admin_page->get_transactions($this->_per_page, true, $status);
     }
 
@@ -49,36 +44,36 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      */
     protected function _set_properties()
     {
-        $this->_wp_list_args = array(
+        $this->_wp_list_args = [
             'singular' => esc_html__('transaction', 'event_espresso'),
             'plural'   => esc_html__('transactions', 'event_espresso'),
             'ajax'     => true,
             'screen'   => $this->_admin_page->get_current_screen()->id,
-        );
-        $ID_column_name = esc_html__('ID', 'event_espresso');
-        $ID_column_name .= '<span class="show-on-mobile-view-only" style="float:none">';
-        $ID_column_name .= ' : ' . esc_html__('Transaction Date', 'event_espresso');
-        $ID_column_name .= '</span> ';
-        $this->_columns = array(
-            'id'        => $ID_column_name,
+        ];
+        $ID_column_name      = esc_html__('ID', 'event_espresso');
+        $ID_column_name      .= '<span class="show-on-mobile-view-only" style="float:none">';
+        $ID_column_name      .= ' : ' . esc_html__('Transaction Date', 'event_espresso');
+        $ID_column_name      .= '</span> ';
+        $this->_columns      = [
+            'id'            => $ID_column_name,
             'TXN_timestamp' => esc_html__('Transaction Date', 'event_espresso'),
             'event_name'    => esc_html__('Event', 'event_espresso'),
             'ATT_fname'     => esc_html__('Primary Registrant', 'event_espresso'),
             'TXN_paid'      => esc_html__('Paid', 'event_espresso'),
             'TXN_total'     => esc_html__('Total', 'event_espresso'),
-            'actions' => $this->actionsColumnHeader(),
-        );
+            'actions'       => $this->actionsColumnHeader(),
+        ];
 
-        $this->_sortable_columns = array(
-            'id'        => array('TXN_ID' => false),
-            'event_name'    => array('event_name' => false),
-            'ATT_fname'     => array('ATT_fname' => false),
-            'TXN_timestamp' => array('TXN_timestamp' => true) // true means its already sorted
-        );
+        $this->_sortable_columns = [
+            'id'            => ['TXN_ID' => false],
+            'event_name'    => ['event_name' => false],
+            'ATT_fname'     => ['ATT_fname' => false],
+            'TXN_timestamp' => ['TXN_timestamp' => true], // true means its already sorted
+        ];
 
         $this->_primary_column = 'TXN_ID';
 
-        $this->_hidden_columns = array();
+        $this->_hidden_columns = [];
     }
 
 
@@ -110,13 +105,14 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      *
      * @abstract
      * @return array
+     * @throws WP_Exception
      */
     protected function _get_table_filters()
     {
         $start_date = isset($this->_req_data['txn-filter-start-date'])
             ? wp_strip_all_tags($this->_req_data['txn-filter-start-date'])
             : date('Y-m-d', strtotime('-10 year'));
-        $end_date = isset($this->_req_data['txn-filter-end-date'])
+        $end_date   = isset($this->_req_data['txn-filter-end-date'])
             ? wp_strip_all_tags($this->_req_data['txn-filter-end-date'])
             : date('Y-m-d', current_time('timestamp'));
 
@@ -134,7 +130,7 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
                 'txn-filter-end-date',
                 'txn-filter-end-date',
                 'ee-datepicker'
-            )
+            ),
         ];
     }
 
@@ -156,20 +152,21 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
     public function column_id(EE_Transaction $transaction)
     {
         $view_lnk_url = EE_Admin_Page::add_query_args_and_nonce(
-            array(
+            [
                 'action' => 'view_transaction',
                 'TXN_ID' => $transaction->ID(),
-            ),
+            ],
             TXN_ADMIN_URL
         );
-        $content = '
+        $content      = '
         <span class="ee-entity-id">
             <a  class="ee-aria-tooltip"
-                href="' . $view_lnk_url . '"
+                href="' . esc_url($view_lnk_url) . '"
                 aria-label="' . esc_attr__('Go to Transaction Details', 'event_espresso') . '"
             >
                ' . $transaction->ID() . '
@@ -185,11 +182,9 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
+     * @throws ReflectionException
      */
-    protected function _get_txn_timestamp(EE_Transaction $transaction)
+    protected function _get_txn_timestamp(EE_Transaction $transaction): string
     {
         // is TXN less than 2 hours old ?
         if (
@@ -198,7 +193,7 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
         ) {
             $timestamp = esc_html__('TXN in progress...', 'event_espresso');
         } else {
-            $timestamp = $transaction->get_i18n_datetime('TXN_timestamp', 'M jS Y g:i a');
+            $timestamp = esc_html($transaction->get_i18n_datetime('TXN_timestamp', 'M jS Y g:i a'));
         }
         return $timestamp;
     }
@@ -210,13 +205,14 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
     public function column_cb($transaction)
     {
         return sprintf(
             '<input type="checkbox" name="%1$s[]" value="%2$s" />',
-            $this->_wp_list_args['singular'],
-            $transaction->ID()
+            esc_attr($this->_wp_list_args['singular']),
+            absint($transaction->ID())
         );
     }
 
@@ -229,24 +225,23 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @throws EE_Error
      * @throws ReflectionException
      */
-    public function column_TXN_timestamp(EE_Transaction $transaction)
+    public function column_TXN_timestamp(EE_Transaction $transaction): string
     {
-        $view_lnk_url = EE_Admin_Page::add_query_args_and_nonce(
-            array(
+        $view_lnk_url  = EE_Admin_Page::add_query_args_and_nonce(
+            [
                 'action' => 'view_transaction',
                 'TXN_ID' => $transaction->ID(),
-            ),
+            ],
             TXN_ADMIN_URL
         );
         $status        = esc_attr($transaction->status_ID());
-        $pretty_status = EEH_Template::pretty_status($status, false, 'sentence');
+        $pretty_status = esc_attr(EEH_Template::pretty_status($status, false, 'sentence'));
         return '
             <div class="ee-layout-row">
                 <span aria-label="' . $pretty_status . '"  class="ee-status-dot ee-status-bg--' . $status . ' ee-aria-tooltip"></span>
-                <a  href="' . $view_lnk_url . '"
+                <a  href="' . esc_url($view_lnk_url) . '"
                     class="row-title ee-status-color--' . $status . ' ee-aria-tooltip"
-                    aria-label="' . esc_attr__('View Transaction Details for TXN #', 'event_espresso') . $transaction->ID(
-                    ) . '">
+                    aria-label="' . esc_attr__('View Transaction Details for TXN #', 'event_espresso') . $transaction->ID() . '">
                 ' . $this->_get_txn_timestamp($transaction) . '
                 </a>
             </div>';
@@ -259,17 +254,21 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    public function column_TXN_total(EE_Transaction $transaction)
+    public function column_TXN_total(EE_Transaction $transaction): string
     {
         if ($transaction->get('TXN_total') > 0) {
             return '<span class="txn-pad-rght">'
-                   . apply_filters(
-                       'FHEE__EE_Admin_Transactions_List_Table__column_TXN_total__TXN_total',
-                       $transaction->get_pretty('TXN_total'),
-                       $transaction
-                   )
-                   . '</span>';
+                . wp_kses(
+                    (string) apply_filters(
+                        'FHEE__EE_Admin_Transactions_List_Table__column_TXN_total__TXN_total',
+                        $transaction->get_pretty('TXN_total'),
+                        $transaction
+                    ),
+                    AllowedTags::getAllowedTags()
+                )
+                . '</span>';
         } else {
             return '<span class="txn-overview-free-event-spn">' . esc_html__('free', 'event_espresso') . '</span>';
         }
@@ -282,11 +281,12 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return mixed|string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    public function column_TXN_paid(EE_Transaction $transaction)
+    public function column_TXN_paid(EE_Transaction $transaction): string
     {
         $transaction_total = $transaction->get('TXN_total');
-        $transaction_paid = $transaction->get('TXN_paid');
+        $transaction_paid  = $transaction->get('TXN_paid');
 
         if (EEH_Money::compare_floats($transaction_total, 0, '>')) {
             // monies owing
@@ -303,60 +303,56 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
             $span_class = 'txn-overview-free-event-spn';
         }
 
-        $payment_method = $transaction->payment_method();
+        $payment_method      = $transaction->payment_method();
         $payment_method_name = $payment_method instanceof EE_Payment_Method
             ? $payment_method->admin_name()
             : esc_html__('Unknown', 'event_espresso');
 
         $content = '<span class="' . $span_class . ' txn-pad-rght">'
-                   . $transaction->get_pretty('TXN_paid')
-                   . '</span>';
+            . wp_kses($transaction->get_pretty('TXN_paid'), AllowedTags::getAllowedTags())
+            . '</span>';
         if ($transaction_paid > 0) {
             $content .= ' <span class="ee-status-text-small">'
-                        . sprintf(
-                            esc_html__('...via %s', 'event_espresso'),
-                            $payment_method_name
-                        )
-                        . '</span>';
+                . sprintf(
+                    esc_html__('...via %s', 'event_espresso'),
+                    esc_html($payment_method_name)
+                )
+                . '</span>';
         }
-        return "<div>{$content}</div>";
+        return "<div>$content</div>";
     }
 
 
     /**
-     *    column_ATT_fname
-     *
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
+     * @throws ReflectionException
      */
-    public function column_ATT_fname(EE_Transaction $transaction)
+    public function column_ATT_fname(EE_Transaction $transaction): string
     {
         $primary_reg = $transaction->primary_registration();
-        $attendee = $primary_reg->attendee();
+        $attendee    = $primary_reg->attendee();
         if ($attendee instanceof EE_Attendee) {
             $edit_lnk_url = EE_Admin_Page::add_query_args_and_nonce(
-                array(
+                [
                     'action'  => 'view_registration',
                     '_REG_ID' => $primary_reg->ID(),
-                ),
+                ],
                 REG_ADMIN_URL
             );
-            $content = EE_Registry::instance()->CAP->current_user_can(
+            $full_name    = esc_html($attendee->full_name());
+            $content      = EE_Registry::instance()->CAP->current_user_can(
                 'ee_read_registration',
                 'espresso_registrations_view_registration',
                 $primary_reg->ID()
             )
-                ? '<a href="' . $edit_lnk_url . '"'
-                  . ' aria-label="' . esc_attr__('View Registration Details', 'event_espresso') . '">'
-                  . $attendee->full_name()
-                  . '</a>'
-                : $attendee->full_name();
-            $content .= '<br>' . $attendee->email();
-            return $content;
+                ? '<a href="' . esc_url($edit_lnk_url) . '"'
+                . ' aria-label="' . esc_attr__('View Registration Details', 'event_espresso') . '">'
+                . $full_name
+                . '</a>'
+                : $full_name;
+            return $content . '<br>' . $this->emailLink($attendee);
         }
         return $transaction->failed() || $transaction->is_abandoned()
             ? esc_html__('no contact record.', 'event_espresso')
@@ -368,19 +364,31 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
 
 
     /**
+     * @param EE_Attendee $attendee
+     * @return string
+     * @throws EE_Error
+     * @throws ReflectionException
+     */
+    private function emailLink(EE_Attendee $attendee): string
+    {
+        $email = $attendee->email();
+        return '<a href="' . esc_url("mailto:$email") . '">' . esc_html($email) . '</a>';
+    }
+
+
+    /**
      *    column_ATT_email
      *
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    public function column_ATT_email(EE_Transaction $transaction)
+    public function column_ATT_email(EE_Transaction $transaction): string
     {
         $attendee = $transaction->primary_registration()->attendee();
-        if (! empty($attendee)) {
-            return '<a href="mailto:' . $attendee->get('ATT_email') . '">'
-                   . $attendee->get('ATT_email')
-                   . '</a>';
+        if ($attendee instanceof EE_Attendee) {
+            return $this->emailLink($attendee);
         } else {
             return $transaction->failed() || $transaction->is_abandoned()
                 ? esc_html__('no contact record.', 'event_espresso')
@@ -398,27 +406,27 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
+     * @throws ReflectionException
+     * @throws WP_Exception
      */
-    public function column_event_name(EE_Transaction $transaction)
+    public function column_event_name(EE_Transaction $transaction): string
     {
-        $actions = array();
-        $event = $transaction->primary_registration()->event();
+        $actions = [];
+        $event   = $transaction->primary_registration()->event();
         if (! empty($event)) {
             $edit_event_url = EE_Admin_Page::add_query_args_and_nonce(
-                array('action' => 'edit', 'post' => $event->ID()),
+                ['action' => 'edit', 'post' => $event->ID()],
                 EVENTS_ADMIN_URL
             );
-            $event_name = $event->get('EVT_name');
+            $event_name     = $event->get('EVT_name');
+            $trimmed_name   = esc_html(wp_trim_words($event_name, 30, '...'));
 
             // filter this view by transactions for this event
             $txn_by_event_lnk = EE_Admin_Page::add_query_args_and_nonce(
-                array(
+                [
                     'action' => 'default',
                     'EVT_ID' => $event->ID(),
-                ),
+                ],
                 TXN_ADMIN_URL
             );
             if (
@@ -429,13 +437,13 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
                     $event->ID()
                 )
             ) {
-                $actions['filter_by_event'] = '<a class="ee-aria-tooltip" href="' . $txn_by_event_lnk . '"'
-                                              . ' aria-label="' . esc_attr__(
-                                                  'Filter transactions by this event',
-                                                  'event_espresso'
-                                              ) . '">'
-                                              . esc_html__('View Transactions for this event', 'event_espresso')
-                                              . '</a>';
+                $actions['filter_by_event'] = '<a class="ee-aria-tooltip" href="' . esc_url($txn_by_event_lnk) . '"'
+                    . ' aria-label="' . esc_attr__(
+                        'Filter transactions by this event',
+                        'event_espresso'
+                    ) . '">'
+                    . esc_html__('View Transactions for this event', 'event_espresso')
+                    . '</a>';
             }
 
             return sprintf(
@@ -445,20 +453,16 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
                     'espresso_events_edit',
                     $event->ID()
                 )
-                    ? '<a class="ee-aria-tooltip" href="' . $edit_event_url . '"'
-                      . ' aria-label="'
-                      . sprintf(
-                          esc_attr__('Edit Event: %s', 'event_espresso'),
-                          $event->get('EVT_name')
-                      )
-                      . '">'
-                      . wp_trim_words(
-                          $event_name,
-                          30,
-                          '...'
-                      )
-                      . '</a>'
-                    : wp_trim_words($event_name, 30, '...'),
+                    ? '<a class="ee-aria-tooltip" href="' . esc_url($edit_event_url) . '"'
+                    . ' aria-label="'
+                    . sprintf(
+                        esc_attr__('Edit Event: %s', 'event_espresso'),
+                        esc_attr($event_name)
+                    )
+                    . '">'
+                    . $trimmed_name
+                    . '</a>'
+                    : $trimmed_name,
                 $this->row_actions($actions)
             );
         } else {
@@ -476,8 +480,9 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    public function column_actions(EE_Transaction $transaction)
+    public function column_actions(EE_Transaction $transaction): string
     {
         return $this->actionsModalMenu(
             $this->_action_string(
@@ -502,19 +507,20 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    protected function get_transaction_details_link(EE_Transaction $transaction)
+    protected function get_transaction_details_link(EE_Transaction $transaction): string
     {
         $url = EE_Admin_Page::add_query_args_and_nonce(
-            array(
+            [
                 'action' => 'view_transaction',
                 'TXN_ID' => $transaction->ID(),
-            ),
+            ],
             TXN_ADMIN_URL
         );
         return '
-				<a class="ee-aria-tooltip button button--icon-only" href="' . $url . '"'
-               . ' aria-label="' . esc_attr__('View Transaction Details', 'event_espresso') . '" class="button button--icon-only">
+				<a class="ee-aria-tooltip button button--icon-only" href="' . esc_url($url) . '"'
+            . ' aria-label="' . esc_attr__('View Transaction Details', 'event_espresso') . '">
 					<span class="dashicons dashicons-cart"></span>
 				</a>';
     }
@@ -526,8 +532,9 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    protected function get_invoice_link(EE_Transaction $transaction)
+    protected function get_invoice_link(EE_Transaction $transaction): string
     {
         $registration = $transaction->primary_registration();
         if ($registration instanceof EE_Registration) {
@@ -539,7 +546,7 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
             ) {
                 return '
                     <a aria-label="' . esc_attr__('View Transaction Invoice', 'event_espresso') . '"'
-                       . ' target="_blank" href="' . $url . '" class="ee-aria-tooltip button button--icon-only">
+                    . ' target="_blank" href="' . esc_url($url) . '" class="ee-aria-tooltip button button--icon-only">
                         <span class="dashicons dashicons-media-spreadsheet"></span>
                     </a>';
             }
@@ -554,8 +561,9 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    protected function get_receipt_link(EE_Transaction $transaction)
+    protected function get_receipt_link(EE_Transaction $transaction): string
     {
         $registration = $transaction->primary_registration();
         if ($registration instanceof EE_Registration) {
@@ -567,7 +575,7 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
             ) {
                 return '
 				<a aria-label="' . esc_attr__('View Transaction Receipt', 'event_espresso') . '"'
-                       . ' target="_blank" href="' . $url . '" class="ee-aria-tooltip button button--icon-only">
+                    . ' target="_blank" href="' . esc_url($url) . '" class="ee-aria-tooltip button button--icon-only">
 					<span class="dashicons dashicons-text-page"></span>
 				</a>';
             }
@@ -582,19 +590,17 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
+     * @throws ReflectionException
      */
-    protected function get_primary_registration_details_link(EE_Transaction $transaction)
+    protected function get_primary_registration_details_link(EE_Transaction $transaction): string
     {
         $registration = $transaction->primary_registration();
         if ($registration instanceof EE_Registration) {
             $url = EE_Admin_Page::add_query_args_and_nonce(
-                array(
+                [
                     'action'  => 'view_registration',
                     '_REG_ID' => $registration->ID(),
-                ),
+                ],
                 REG_ADMIN_URL
             );
             return EE_Registry::instance()->CAP->current_user_can(
@@ -603,7 +609,7 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
                 $registration->ID()
             )
                 ? '
-					<a href="' . $url . '"
+					<a href="' . esc_url($url) . '"
 					    aria-label="' . esc_attr__('View Registration Details', 'event_espresso') . '"
 					    class="ee-aria-tooltip button button--icon-only"
                     >
@@ -621,11 +627,9 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
+     * @throws ReflectionException
      */
-    protected function get_send_payment_reminder_trigger_link(EE_Transaction $transaction)
+    protected function get_send_payment_reminder_trigger_link(EE_Transaction $transaction): string
     {
         $registration = $transaction->primary_registration();
         if (
@@ -634,7 +638,7 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
             && EEH_MSG_Template::is_mt_active('payment_reminder')
             && ! in_array(
                 $transaction->status_ID(),
-                array(EEM_Transaction::complete_status_code, EEM_Transaction::overpaid_status_code),
+                [EEM_Transaction::complete_status_code, EEM_Transaction::overpaid_status_code],
                 true
             )
             && EE_Registry::instance()->CAP->current_user_can(
@@ -643,14 +647,14 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
             )
         ) {
             $url = EE_Admin_Page::add_query_args_and_nonce(
-                array(
+                [
                     'action' => 'send_payment_reminder',
                     'TXN_ID' => $transaction->ID(),
-                ),
+                ],
                 TXN_ADMIN_URL
             );
             return '
-                <a href="' . $url . '"
+                <a href="' . esc_url($url) . '"
                     aria-label="' . esc_attr__('Send Payment Reminder', 'event_espresso') . '"
                     class="ee-aria-tooltip button button--icon-only"
                 >
@@ -667,11 +671,9 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
+     * @throws ReflectionException
      */
-    protected function get_related_messages_link(EE_Transaction $transaction)
+    protected function get_related_messages_link(EE_Transaction $transaction): string
     {
         return EE_Registry::instance()->CAP->current_user_can(
             'ee_read_global_messages',
@@ -680,7 +682,7 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
             ? EEH_MSG_Template::get_message_action_link(
                 'see_notifications_for',
                 null,
-                array('TXN_ID' => $transaction->ID())
+                ['TXN_ID' => $transaction->ID()]
             )
             : '';
     }
@@ -692,8 +694,9 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
      * @param EE_Transaction $transaction
      * @return string
      * @throws EE_Error
+     * @throws ReflectionException
      */
-    protected function get_payment_overview_link(EE_Transaction $transaction)
+    protected function get_payment_overview_link(EE_Transaction $transaction): string
     {
         $registration = $transaction->primary_registration();
         if (
@@ -703,8 +706,8 @@ class EE_Admin_Transactions_List_Table extends EE_Admin_List_Table
         ) {
             return '
                 <a aria-label="' . esc_attr__('Make Payment from the Frontend.', 'event_espresso') . '"'
-                   . ' target="_blank" href="' . $registration->payment_overview_url(true) . '"'
-                   . ' class="ee-aria-tooltip button button--icon-only">
+                . ' target="_blank" href="' . esc_url($registration->payment_overview_url(true)) . '"'
+                . ' class="ee-aria-tooltip button button--icon-only">
                     <span class="dashicons dashicons-money"></span>
                 </a>';
         }

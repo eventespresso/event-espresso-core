@@ -5,6 +5,7 @@ namespace EventEspresso\PaymentMethods\PayPalCommerce\tools\logging;
 use EE_Error;
 use EE_Gateway;
 use EE_Payment_Method;
+use EE_PMT_Base;
 use EEM_Payment_Method;
 use EventEspresso\core\exceptions\ExceptionLogger;
 use EventEspresso\PaymentMethods\PayPalCommerce\domain\Domain;
@@ -20,12 +21,19 @@ use ReflectionException;
 class PayPalLogger
 {
     /**
+     * Maximum length of any single string value written to a log, truncation marker included.
+     * Keeps a large non-JSON response (eg. an HTML error page) from overflowing.
+     */
+    private const MAX_LOG_STRING_LENGTH = 2000;
+
+
+    /**
      * Log an error, return a json message and maybe exit.
      *
      * @param string                 $error_message
      * @param array                  $data
      * @param EE_Payment_Method|null $paypal_pm
-     * @param mixed             $object_logged
+     * @param mixed                  $object_logged
      * @param bool                   $return_json Should we echo json and exit
      * @param bool                   $popup_log
      * @param bool                   $show_alert  Show an alert on the front end or not
@@ -71,15 +79,17 @@ class PayPalLogger
     ): bool {
         $default_msg = 'PayPal Commerce error';
         if ($data) {
-            $data        = PayPalLogger::cleanDataArray($data);
+            $data        = self::cleanDataArray($data);
             $default_msg = $error_message;
         }
         try {
             if (! $paypal_pm instanceof EE_Payment_Method) {
-                // Default to the standard PP Commerce PM.
-                $paypal_pm = EEM_Payment_Method::instance()->get_one_by_slug(Domain::PM_SLUG);
+                // Default to a PP Commerce PM. Its slug can differ from Domain::PM_SLUG.
+                $paypal_pm = EEM_Payment_Method::instance()->get_one_of_type(Domain::PM_TYPE);
             }
-            $paypal_gateway = $paypal_pm->type_obj()->get_gateway();
+            // A site with no PayPal Commerce PM row has nothing to log against, so skip the change log.
+            $paypal_pmt     = $paypal_pm instanceof EE_Payment_Method ? $paypal_pm->type_obj() : null;
+            $paypal_gateway = $paypal_pmt instanceof EE_PMT_Base ? $paypal_pmt->get_gateway() : null;
             if ($paypal_gateway instanceof EE_Gateway) {
                 $paypal_gateway->log([$default_msg, $data], $object_logged);
             }
@@ -105,32 +115,53 @@ class PayPalLogger
     {
         $sensitive_data = [
             'access_token',
+            'client_token',
             'refresh_token',
             'nonce',
+            'EESID',
+            'pp_order_nonce',
             'seller_nonce',
+            'pp_order_nonce',
             'client_secret',
             Domain::API_KEY_AUTH_CODE,
             'Authorization',
             'merchantIdInPayPal',
+            // The posted billing info holds the attendee's name, email and address.
+            'billing_info',
         ];
         foreach ($data as $key => $value) {
             if (is_string($value)) {
                 // Json encoded ?
                 $value = json_decode($value) ?? $value;
             }
-            $value = is_array($value) ? PayPalLogger::cleanDataArray($value) : $value;
+            $value = is_array($value) ? self::cleanDataArray($value) : $value;
             // Validate the data type. Some objects won't encode easily, so try getting from them some basic info.
             if (is_object($value)) {
                 $obj_vars = get_object_vars($value);
-                $value    = ! empty($obj_vars) ? PayPalLogger::cleanDataArray($obj_vars) : get_class($value);
+                $value    = ! empty($obj_vars) ? self::cleanDataArray($obj_vars) : get_class($value);
             }
             if (is_string($key) && in_array($key, $sensitive_data)) {
                 $data[ $key ] = empty($value) ? '**empty**' : '**hidden**';
             } else {
-                $data[ $key ] = $value;
+                $data[ $key ] = self::trimLogValue($value);
             }
         }
         return $data;
+    }
+
+
+    /**
+     * Truncate an over-long string value so it cannot overflow the LOG_message.
+     * Non-string values are returned unchanged.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function trimLogValue($value)
+    {
+        return is_string($value)
+            ? mb_strimwidth($value, 0, self::MAX_LOG_STRING_LENGTH, '…[truncated]')
+            : $value;
     }
 
 

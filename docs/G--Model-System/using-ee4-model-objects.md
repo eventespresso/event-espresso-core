@@ -80,6 +80,60 @@ This is smart in case the value being echoed has quotes in it, which might mess 
 
 You may use `EE_Base_Class::set()`  method to set any field, or its many wrappers (like `EE_Registration::set_price_paid()`). These make use of the `EE_Model_Field_Base::prepare_for_set()`.
 
+A model field can have sanitizers. Each one implements `EventEspresso\core\services\orm\model_field\sanitizers\FieldSanitizer`. They run before `EE_Model_Field_Base::prepare_for_set()` when you set a value, and when you call `EEM_Base::insert()` or `EEM_Base::update()` directly. They also check the value that `prepare_for_set()` returns. When a sanitizer refuses a value, the value becomes `null` and PHP's error log gets one line with the model and field names. A refused value never takes the place of an existing value: `EE_Base_Class::set()` keeps the value that the object already has, and `EEM_Base::update()` leaves that column out of the query. It returns `0` when no other column is left. For a new object or an insert, the field's rule for `null` applies, so a field that is not nullable stores its default. When `WP_DEBUG` is on and the environment type is not `production`, an `UnexpectedValueException` is thrown instead. Code that writes values from another source, such as an import, gets no other notice of a refused value. Attach a sanitizer in the model's constructor, before the call to the parent constructor:
+
+```php
+use EventEspresso\core\services\orm\model_field\sanitizers\SerializedClassSanitizer;
+
+$this->_fields['Answer']['ANS_value']->addFieldSanitizer(new SerializedClassSanitizer());
+```
+
+A model field can also have normalizers. A normalizer changes a value into the format that one stage of the model system expects. It never refuses a value. There are four stages, and a normalizer implements one interface from `EventEspresso\core\services\orm\model_field\normalizers` for each stage it handles:
+
+| Interface | Method | Replaces the default logic of |
+| --- | --- | --- |
+| `ModelInputNormalizer` | `normalizeModelInput()` | `prepare_for_set()` |
+| `ModelOutputNormalizer` | `normalizeModelOutput()` | `prepare_for_get()` |
+| `DatabaseInputNormalizer` | `normalizeDatabaseInput()` | `prepare_for_use_in_db()` |
+| `DatabaseOutputNormalizer` | `normalizeDatabaseOutput()` | `prepare_for_set_from_db()` |
+
+When a field has a normalizer for a stage, the normalizers for that stage run in the order added and the field type's own logic for that stage does NOT run. A stage without a normalizer keeps the field type's logic. So two fields of the same field type can behave differently. Sanitizers run before normalizers. A field holds one normalizer per class, and one sanitizer per class: a second one of the same class takes the place of the first and keeps its position. `addFieldNormalizers()` and `addFieldSanitizers()` add to the list and do not clear it. To take one out, call `removeFieldNormalizer()` or `removeFieldSanitizer()` with the class name. Attach normalizers in the model's constructor, before the call to the parent constructor:
+
+```php
+use EventEspresso\core\services\orm\model_field\normalizers\StripSlashesNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\SerializedLogDataNormalizer;
+
+$this->_fields['Log']['LOG_message']->addFieldNormalizers(
+    [new StripSlashesNormalizer(), new SerializedLogDataNormalizer()]
+);
+```
+
+An add-on that attaches a sanitizer or a normalizer must require the core version that ships them.
+
+`StripSlashesNormalizer` removes slashes from a string that client code sets, and from every string inside an array.
+
+`SimpleHtmlNormalizer` removes the HTML tags that the field does not allow, on set and on read. Both extend `StringNormalizer`, the base class for a normalizer that changes strings.
+
+`SerializedClassSanitizer` refuses a value that holds a serialized class at any level, also inside an array or inside serialized text.
+
+`UntrustedSerializedDataNormalizer` unserializes the stored value once and never creates a PHP object. When the stored value holds a class at any level, none of it is used: the field reads as `null`, or as its default when it is not nullable. The read leaves the database row intact. A save of the loaded model object writes the value that was read over the stored value.
+
+`TrustedSerializedDataNormalizer` also unserializes the stored value once, but it creates the PHP objects that the stored value holds. Use it only for a column that no visitor can write serialized text to. Text in serialized format that client code sets stays text.
+
+`SerializedLogDataNormalizer` is for log columns. It never creates a PHP object either, but it keeps the rest of the stored value: a stored object reads as `__PHP_Incomplete_Class`.
+
+A field class that overrides a `prepare_for_*()` method must start that method with the check for its stage, or normalizers have no effect on it:
+
+```php
+public function prepare_for_set($value)
+{
+    if ($this->hasModelInputNormalizer()) {
+        return $this->normalizeModelInput($value);
+    }
+    // the default logic of the field type
+}
+```
+
 ## Saving and Deleting Model Objects
 
 Saving model objects is done by calling `EE_Base_Class::save()` method on them. If the model object is newly inserted into the database,`EE_Base_Class::save() ` will return its new ID (and automatically set its primary key to be that ID too); if it is just updated it will return only true. Deleting is done by calling `EE_Base_Class::delete()` method on them.

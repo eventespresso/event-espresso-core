@@ -5,7 +5,7 @@ namespace EventEspresso\core\services\orm\model_field;
 use InvalidArgumentException;
 
 /**
- *
+ * Constants for defining data schemas used within EE's Model Field Classes
  */
 class SchemaFormat
 {

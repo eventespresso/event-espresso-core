@@ -67,7 +67,7 @@ class LicenseKeysAdminForm extends FormHandler
         unset($subsections['event_espresso_core']);
         $new_subsections = [
             'license_keys_hdr'           => new EE_Form_Section_HTML(
-                EEH_HTML::h1(
+                EEH_HTML::h2(
                     esc_html__('Event Espresso Core License & Support Keys', 'event_espresso'),
                     '',
                     'ee-admin-settings-hdr'

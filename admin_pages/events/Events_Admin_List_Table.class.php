@@ -489,7 +489,7 @@ class Events_Admin_List_Table extends EE_Admin_List_Table
         )
             ? '<a href="' . $attendees_link . '">' . $registered_attendees . '</a>'
             : $registered_attendees;
-        return $this->columnContent('attendees', $content, 'center');
+        return $this->columnContent('attendees', $content, 'end');
     }
 
 

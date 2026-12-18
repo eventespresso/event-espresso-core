@@ -671,10 +671,11 @@ class General_Settings_Admin_Page extends EE_Admin_Page
                 ]
             ),
             [
-                'input_id'       => 'country',
-                'input_name'     => 'country',
-                'input_prefix'   => '',
-                'append_qstn_id' => false,
+                'input_id'         => 'country',
+                'input_name'       => 'country',
+                'input_prefix'     => '',
+                'append_qstn_id'   => false,
+                'add_mobile_label' => true,
             ]
         );
 
@@ -716,7 +717,6 @@ class General_Settings_Admin_Page extends EE_Admin_Page
     public function display_country_settings(string $CNT_ISO = '', ?EE_Country $country = null): string
     {
         $CNT_ISO          = $this->getCountryISO($CNT_ISO);
-        $CNT_ISO_for_site = $this->getCountryIsoForSite();
 
         if (! $CNT_ISO) {
             return '';
@@ -727,146 +727,148 @@ class General_Settings_Admin_Page extends EE_Admin_Page
         remove_all_filters('FHEE__EEH_Form_Fields__input_html');
         add_filter('FHEE__EEH_Form_Fields__label_html', [$this, 'country_form_field_label_wrap'], 10, 2);
         add_filter('FHEE__EEH_Form_Fields__input_html', [$this, 'country_form_field_input__wrap'], 10, 2);
-        $country                                  = $this->verifyOrGetCountryFromIso($CNT_ISO, $country);
-        $CNT_cur_disabled                         = $CNT_ISO !== $CNT_ISO_for_site;
+
+        $country          = $this->verifyOrGetCountryFromIso($CNT_ISO, $country);
+        $CNT_cur_disabled = $CNT_ISO !== $this->getCountryIsoForSite();
+
         $this->_template_args['CNT_cur_disabled'] = $CNT_cur_disabled;
 
-        $country_input_types            = [
-            'CNT_active'      => [
-                'type'             => 'RADIO_BTN',
-                'input_name'       => "cntry[$CNT_ISO]",
-                'class'            => '',
-                'options'          => $this->_yes_no_values,
-                'use_desc_4_label' => true,
-            ],
-            'CNT_ISO'         => [
-                'type'       => 'TEXT',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => 'ee-input-width--small',
-            ],
-            'CNT_ISO3'        => [
-                'type'       => 'TEXT',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => 'ee-input-width--small',
-            ],
-            // 'RGN_ID'          => [
-            //     'type'       => 'TEXT',
-            //     'input_name' => "cntry[$CNT_ISO]",
-            //     'class'      => 'ee-input-width--small',
-            // ],
-            'CNT_name'        => [
-                'type'       => 'TEXT',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => 'ee-input-width--big',
-            ],
-            'CNT_cur_code'    => [
-                'type'       => 'TEXT',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => 'ee-input-width--small',
-                'disabled'   => $CNT_cur_disabled,
-            ],
-            'CNT_cur_single'  => [
-                'type'       => 'TEXT',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => 'ee-input-width--reg',
-                'disabled'   => $CNT_cur_disabled,
-            ],
-            'CNT_cur_plural'  => [
-                'type'       => 'TEXT',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => 'ee-input-width--reg',
-                'disabled'   => $CNT_cur_disabled,
-            ],
-            'CNT_cur_sign'    => [
-                'type'         => 'TEXT',
-                'input_name'   => "cntry[$CNT_ISO]",
-                'class'        => 'ee-input-width--small',
-                'htmlentities' => false,
-                'disabled'     => $CNT_cur_disabled,
-            ],
-            'CNT_cur_sign_b4' => [
-                'type'             => 'RADIO_BTN',
-                'input_name'       => "cntry[$CNT_ISO]",
-                'class'            => '',
-                'options'          => $this->_yes_no_values,
-                'use_desc_4_label' => true,
-                'disabled'         => $CNT_cur_disabled,
-            ],
-            'CNT_cur_dec_plc' => [
-                'type'       => 'RADIO_BTN',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => '',
-                'options'    => [
-                    ['id' => 0, 'text' => ''],
-                    ['id' => 1, 'text' => ''],
-                    ['id' => 2, 'text' => ''],
-                    ['id' => 3, 'text' => ''],
-                ],
-                'disabled'   => $CNT_cur_disabled,
-            ],
-            'CNT_cur_dec_mrk' => [
-                'type'             => 'RADIO_BTN',
-                'input_name'       => "cntry[$CNT_ISO]",
-                'class'            => '',
-                'options'          => [
-                    [
-                        'id'   => ',',
-                        'text' => esc_html__(', (comma)', 'event_espresso'),
-                    ],
-                    ['id' => '.', 'text' => esc_html__('. (decimal)', 'event_espresso')],
-                ],
-                'use_desc_4_label' => true,
-                'disabled'         => $CNT_cur_disabled,
-            ],
-            'CNT_cur_thsnds'  => [
-                'type'             => 'RADIO_BTN',
-                'input_name'       => "cntry[$CNT_ISO]",
-                'class'            => '',
-                'options'          => [
-                    [
-                        'id'   => ',',
-                        'text' => esc_html__(', (comma)', 'event_espresso'),
-                    ],
-                    [
-                        'id'   => '.',
-                        'text' => esc_html__('. (decimal)', 'event_espresso'),
-                    ],
-                    [
-                        'id'   => '&nbsp;',
-                        'text' => esc_html__('(space)', 'event_espresso'),
-                    ],
-                    [
-                        'id'   => '_',
-                        'text' => esc_html__('_ (underscore)', 'event_espresso'),
-                    ],
-                    [
-                        'id'   => "'",
-                        'text' => esc_html__("' (apostrophe)", 'event_espresso'),
-                    ],
-                    [
-                        'id'   => "",
-                        'text' => esc_html__(" (nothing)", 'event_espresso'),
-                    ],
-                ],
-                'use_desc_4_label' => true,
-                'disabled'         => $CNT_cur_disabled,
-            ],
-            'CNT_tel_code'    => [
-                'type'       => 'TEXT',
-                'input_name' => "cntry[$CNT_ISO]",
-                'class'      => 'ee-input-width--small',
-            ],
-            'CNT_is_EU'       => [
-                'type'             => 'RADIO_BTN',
-                'input_name'       => "cntry[$CNT_ISO]",
-                'class'            => '',
-                'options'          => $this->_yes_no_values,
-                'use_desc_4_label' => true,
-            ],
-        ];
         $this->_template_args['inputs'] = EE_Question_Form_Input::generate_question_form_inputs_for_object(
             $country,
-            $country_input_types
+            // country input types
+            [
+                'CNT_active'      => [
+                    'type'             => 'RADIO_BTN',
+                    'input_name'       => "cntry[$CNT_ISO]",
+                    'class'            => '',
+                    'options'          => $this->_yes_no_values,
+                    'use_desc_4_label' => true,
+                ],
+                'CNT_ISO'         => [
+                    'type'       => 'TEXT',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => 'ee-input-width--small',
+                ],
+                'CNT_ISO3'        => [
+                    'type'       => 'TEXT',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => 'ee-input-width--small',
+                ],
+                // 'RGN_ID'          => [
+                //     'type'       => 'TEXT',
+                //     'input_name' => "cntry[$CNT_ISO]",
+                //     'class'      => 'ee-input-width--small',
+                // ],
+                'CNT_name'        => [
+                    'type'       => 'TEXT',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => 'ee-input-width--big',
+                ],
+                'CNT_cur_code'    => [
+                    'type'       => 'TEXT',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => 'ee-input-width--small',
+                    'disabled'   => $CNT_cur_disabled,
+                ],
+                'CNT_cur_single'  => [
+                    'type'       => 'TEXT',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => 'ee-input-width--reg',
+                    'disabled'   => $CNT_cur_disabled,
+                ],
+                'CNT_cur_plural'  => [
+                    'type'       => 'TEXT',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => 'ee-input-width--reg',
+                    'disabled'   => $CNT_cur_disabled,
+                ],
+                'CNT_cur_sign'    => [
+                    'type'         => 'TEXT',
+                    'input_name'   => "cntry[$CNT_ISO]",
+                    'class'        => 'ee-input-width--small',
+                    'htmlentities' => false,
+                    'disabled'     => $CNT_cur_disabled,
+                ],
+                'CNT_cur_sign_b4' => [
+                    'type'             => 'RADIO_BTN',
+                    'input_name'       => "cntry[$CNT_ISO]",
+                    'class'            => '',
+                    'options'          => $this->_yes_no_values,
+                    'use_desc_4_label' => true,
+                    'disabled'         => $CNT_cur_disabled,
+                ],
+                'CNT_cur_dec_plc' => [
+                    'type'       => 'RADIO_BTN',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => '',
+                    'options'    => [
+                        ['id' => 0, 'text' => ''],
+                        ['id' => 1, 'text' => ''],
+                        ['id' => 2, 'text' => ''],
+                        ['id' => 3, 'text' => ''],
+                    ],
+                    'disabled'   => $CNT_cur_disabled,
+                ],
+                'CNT_cur_dec_mrk' => [
+                    'type'             => 'RADIO_BTN',
+                    'input_name'       => "cntry[$CNT_ISO]",
+                    'class'            => '',
+                    'options'          => [
+                        [
+                            'id'   => ',',
+                            'text' => esc_html__(', (comma)', 'event_espresso'),
+                        ],
+                        ['id' => '.', 'text' => esc_html__('. (decimal)', 'event_espresso')],
+                    ],
+                    'use_desc_4_label' => true,
+                    'disabled'         => $CNT_cur_disabled,
+                ],
+                'CNT_cur_thsnds'  => [
+                    'type'             => 'RADIO_BTN',
+                    'input_name'       => "cntry[$CNT_ISO]",
+                    'class'            => '',
+                    'options'          => [
+                        [
+                            'id'   => ',',
+                            'text' => esc_html__(', (comma)', 'event_espresso'),
+                        ],
+                        [
+                            'id'   => '.',
+                            'text' => esc_html__('. (decimal)', 'event_espresso'),
+                        ],
+                        [
+                            'id'   => '&nbsp;',
+                            'text' => esc_html__('(space)', 'event_espresso'),
+                        ],
+                        [
+                            'id'   => '_',
+                            'text' => esc_html__('_ (underscore)', 'event_espresso'),
+                        ],
+                        [
+                            'id'   => "'",
+                            'text' => esc_html__("' (apostrophe)", 'event_espresso'),
+                        ],
+                        [
+                            'id'   => "",
+                            'text' => esc_html__(" (nothing)", 'event_espresso'),
+                        ],
+                    ],
+                    'use_desc_4_label' => true,
+                    'disabled'         => $CNT_cur_disabled,
+                ],
+                'CNT_tel_code'    => [
+                    'type'       => 'TEXT',
+                    'input_name' => "cntry[$CNT_ISO]",
+                    'class'      => 'ee-input-width--small',
+                ],
+                'CNT_is_EU'       => [
+                    'type'             => 'RADIO_BTN',
+                    'input_name'       => "cntry[$CNT_ISO]",
+                    'class'            => '',
+                    'options'          => $this->_yes_no_values,
+                    'use_desc_4_label' => true,
+                ],
+            ]
         );
         $country_details_settings       = EEH_Template::display_template(
             GEN_SET_TEMPLATE_PATH . 'country_details_settings.template.php',
@@ -934,6 +936,7 @@ class General_Settings_Admin_Page extends EE_Admin_Page
                             'label'            => esc_html__('Code', 'event_espresso'),
                             'input_name'       => "states[$STA_ID]",
                             'class'            => 'ee-input-width--tiny',
+                            'label_class'      => 'screen-reader-text',
                             'add_mobile_label' => true,
                         ],
                         'STA_name'   => [
@@ -941,6 +944,7 @@ class General_Settings_Admin_Page extends EE_Admin_Page
                             'label'            => esc_html__('Name', 'event_espresso'),
                             'input_name'       => "states[$STA_ID]",
                             'class'            => 'ee-input-width--big',
+                            'label_class'      => 'screen-reader-text',
                             'add_mobile_label' => true,
                         ],
                         'STA_active' => [
@@ -952,6 +956,7 @@ class General_Settings_Admin_Page extends EE_Admin_Page
                             'input_name'       => "states[$STA_ID]",
                             'options'          => $this->_yes_no_values,
                             'use_desc_4_label' => true,
+                            'label_class'      => 'screen-reader-text',
                             'add_mobile_label' => true,
                         ],
                     ]

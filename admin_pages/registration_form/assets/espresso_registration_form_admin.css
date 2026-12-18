@@ -81,26 +81,18 @@
             thead,
             tbody,
             tfoot {
-                display: block;
 
                 tr {
-                    display: flex;
-                    flex-flow: column nowrap;
-                    width: 100%;
 
                     th, td {
-                        box-sizing: border-box;
-                        display: flex;
                         flex-flow: column nowrap;
-                        max-width: 100%;
-                        width: 100%;
 
                         p.description {
                             max-width: 100%;
                             width: 100%;
 
                             &.footnote {
-                                background: hsl(203 95% 75% / 25%);
+                                background: var(--footnote-bg);
                                 border-radius: var(--ee-border-radius-full);
                                 color: var(--ee-font-color);
                                 font-size: .875rem;
@@ -113,7 +105,8 @@
                                 .footnote--indicator {
                                     background: unset;
                                     border-radius: unset;
-                                    font-weight: 900;
+                                    font-size: 1rem;
+                                    font-weight: 500;
                                     margin-inline-end: .5rem;
                                 }
                             }
@@ -124,23 +117,25 @@
 
             th {
                 .ee-help-btn {
-                    margin-inline-end: .25rem;
+                    margin-inline: .25rem;
                 }
 
                 .footnote--indicator {
+                    align-items: center;
                     aspect-ratio: 1 / 1;
-                    background: hsl(203 95% 75% / 25%);
+                    background: var(--footnote-bg);
                     block-size: 1.25rem;
                     border-radius: var(--ee-border-radius-full);
                     color: var(--ee-font-color);
-                    display: inline-block;
-                    font-size: .875rem;
-                    font-weight: 900;
+                    display: inline-flex;
+                    font-size: 1rem;
+                    font-weight: 500;
                     inline-size: 1.25rem;
-                    line-height: .875rem;
-                    margin-block-start: -.25rem;
+                    justify-content: center;
+                    line-height: 1rem;
+                    margin-block-start: -.5rem;
                     margin-inline-start: .25rem;
-                    padding: 2px 1px 0 2px;
+                    padding: 3px 2px 2px 3px;
                     text-align: center;
                 }
             }
@@ -159,20 +154,32 @@
                 --ee-option-desc-width: calc(var(--ee-other-cells-width) * .66);
 
                 td {
+                    container-type: inline-size;
+                    container-name: question-options-container;
 
                     .question-options-table-wrap {
+                        background: var(--ee-status-color-pale-blue);
+                        border-radius: var(--ee-border-radius);
                         /* contain: layout isolates the inner table layout from document intrinsic width */
                         contain: layout;
                         margin-block-end: .5rem;
                         max-width: 100%;
-                        overflow-x: scroll;
+                        overflow-x: auto;
+                        padding: 1rem;
                         position: relative;
                         scrollbar-color: var(--ee-status-color-blue-grey) var(--ee-color-white);
-                        scrollbar-gutter: stable;
+                        scrollbar-gutter: auto;
                         scrollbar-width: thin;
                         width: 100%;
 
+                        @container question-options-container (width < 767px) {
+                            border-end-end-radius: 0;
+                            border-start-end-radius: 0;
+                            box-shadow: inset -9px 0 9px -12px hsla(0, 0%, 0%, .75);
+                        }
+
                         table.question-options-table {
+                            border-collapse: collapse;
                             display: table;
                             min-width: 48rem;
                             width: 100%;
@@ -198,6 +205,11 @@
                                             &.ui-sortable-placeholder {
                                                 height: 3rem;
                                             }
+                                        }
+
+                                        &:nth-child(even of :not(.hidden, [hidden], [style*="display: none"])) {
+                                            background: inherit !important;
+                                            border-radius: unset;
                                         }
 
                                         > td {
@@ -231,6 +243,10 @@
                                         &.option-value-cell {
                                             padding-inline-end: .5rem;
                                             width: var(--ee-option-value-width);
+
+                                            &:first-child {
+                                                padding-inline-start: .5rem;
+                                            }
                                         }
 
                                         &.option-desc-header,
@@ -308,16 +324,6 @@
                                 margin-block-start: 0;
                             }
                         }
-
-                        @media screen and (min-width: 1024px) {
-                            /* overflow stays visible on desktop so the ee-aria-tooltip on the row
-                               action buttons isn't clipped; the sortable drag-offset is corrected in
-                               JS instead (see espresso_reg_forms_fix_sortable_offset). */
-                            overflow-x: unset;
-                            scrollbar-color: unset;
-                            scrollbar-gutter: unset;
-                            scrollbar-width: unset;
-                        }
                     }
                 }
             }
@@ -325,27 +331,6 @@
             .ee-admin-button-row {
                 margin-block-start: var(--ee-margin-smaller);
                 max-width: 100%;
-            }
-        }
-
-
-        @media screen and (min-width: 1600px) {
-            .ee-reg-form-questions.form-table {
-                display: table;
-
-                thead,
-                tbody,
-                tfoot {
-                    display: table-row-group;
-
-                    tr {
-                        display: table-row;
-
-                        th, td {
-                            display: table-cell;
-                        }
-                    }
-                }
             }
         }
     }
@@ -463,7 +448,7 @@
     }
 
     @media screen and (min-width: 1600px) {
-        #post-body.columns-2 #post-body-content {
+        #wpbody-content #post-body.columns-2 #post-body-content {
             .ee-admin-two-column-layout > thead,
             .ee-admin-two-column-layout > tbody,
             .ee-admin-two-column-layout > tfoot {
@@ -484,8 +469,8 @@
         }
      }
 
-    @media screen and (width < 1366px ) {
-        #post-body {
+    @media screen and (max-width: 1366px ) {
+        #wpbody-content #post-body {
             display: flex;
             flex-direction: column;
 
@@ -501,6 +486,20 @@
 
                     > div {
                         width: 100%;
+
+                        &#side-sortables {
+                            display: grid;
+                            gap: 1rem;
+                            grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+
+                            .postbox.ee-admin-container {
+                                margin: 0;
+
+                                .publishing-action {
+                                    flex-flow: row wrap;
+                                }
+                            }
+                        }
                     }
                 }
             }

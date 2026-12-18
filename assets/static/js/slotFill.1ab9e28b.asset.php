@@ -1,0 +1,1 @@
+<?php return array('dependencies' => array('ramda', 'react', 'react-dom'), 'version' => '45e7dfe9b8aa79855f400ebbe8bdf18b');

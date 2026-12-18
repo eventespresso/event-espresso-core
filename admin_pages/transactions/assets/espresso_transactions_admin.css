@@ -54,7 +54,7 @@
 
 /* red text */
 .status-TFL {
-    color: var(--ee-status-color-pink);
+    color: var(--ee-status-color-red);
     font-size: var(--ee-font-size-smaller);
 }
 
@@ -92,7 +92,7 @@
 .txn-status-TFL,
 .pymt-status-PDC,
 .txn-status-TFL td:first-child {
-    border-left-color: var(--ee-status-color-pink); /* prev: #E44064 */
+    border-left-color: var(--ee-status-color-red); /* prev: #E44064 */
 }
 
 /*txn open, pymt pending*/
@@ -144,7 +144,7 @@
 
 .ee-status-legend-TFL,
 .ee-status-legend-PDC {
-    background-color: var(--ee-status-color-pink); /* prev: #E44064 */
+    background-color: var(--ee-status-color-red); /* prev: #E44064 */
 }
 
 .ee-status-legend-TIN,

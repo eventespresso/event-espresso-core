@@ -22,7 +22,7 @@ class CurrencyManager
     public static function getDecimalPlaces(string $currency = ''): int
     {
         if (! $currency) {
-            $currency = self::currencyCode();
+            $currency = CurrencyManager::currencyCode();
         }
         switch (strtoupper($currency)) {
             // Zero decimal currencies.
@@ -62,7 +62,7 @@ class CurrencyManager
         if ($amount < 0) {
             $amount = $amount * -1;
         }
-        return number_format($amount, self::getDecimalPlaces(), '.', '');
+        return number_format($amount, CurrencyManager::getDecimalPlaces(), '.', '');
     }
 
 

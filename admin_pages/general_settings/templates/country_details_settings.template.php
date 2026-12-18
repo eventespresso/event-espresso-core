@@ -14,8 +14,7 @@
     ?>
     <tr>
         <th></th>
-        <td>
-            <br/>
+        <td class="ee-admin-button-row">
             <input
                 type="submit"
                 name="save"

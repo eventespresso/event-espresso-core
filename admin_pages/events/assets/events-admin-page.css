@@ -17,7 +17,7 @@
 
 #Events_Admin_List_Table-table-frm .column-attendees,
 #Extend_Events_Admin_List_Table-table-frm .column-attendees {
-    text-align: center;
+    text-align: end;
     width: 3.6rem;
 }
 

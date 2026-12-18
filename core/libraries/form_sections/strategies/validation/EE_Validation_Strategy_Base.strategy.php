@@ -43,6 +43,58 @@ abstract class EE_Validation_Strategy_Base extends EE_Form_Input_Strategy_Base
     }
 
 
+    /**
+     * Whether wp_kses() removes or changes markup in the value. The value is stored as typed, so it passes
+     * only when it ends outside a tag or comment and its markup matches the output of wp_kses().
+     * Compare tags, attributes and comments while ignoring line break rewrites in ordinary text.
+     *
+     * @param string $value        The submitted text.
+     * @param array  $allowed_tags Tag names as keys, arrays of allowed attributes as values.
+     */
+    protected function containsDisallowedHtml(string $value, array $allowed_tags): bool
+    {
+        $filtered = wp_kses($value, $allowed_tags);
+        // Before WP 6.5 the tag processor can not detect an unfinished tag, and wp_kses() keeps valid HTML as typed.
+        if (! method_exists(WP_HTML_Tag_Processor::class, 'paused_at_incomplete_token')) {
+            return strlen($value) > strlen($filtered);
+        }
+        $markup = $this->markupTokens($value);
+        return $markup === null || $markup !== $this->markupTokens($filtered);
+    }
+
+
+    /**
+     * Lists the tags and comments of the HTML as a browser reads them, with attribute names and decoded values.
+     * Returns null when the HTML ends inside a tag or comment.
+     *
+     * @param string $html The HTML to read.
+     */
+    private function markupTokens(string $html): ?array
+    {
+        $tokens    = [];
+        $processor = new WP_HTML_Tag_Processor($html);
+        while ($processor->next_token()) {
+            if ($processor->get_token_type() === '#text') {
+                continue;
+            }
+            $attributes = [];
+            foreach ((array) $processor->get_attribute_names_with_prefix('') as $name) {
+                $attributes[ $name ] = $processor->get_attribute($name);
+            }
+            ksort($attributes);
+            // WordPress includes textarea and title text in the tag token and KSES can encode CR as &#xD;.
+            $token_name = $processor->get_token_name();
+            $tokens[]   = [
+                $token_name,
+                $processor->is_tag_closer(),
+                $attributes,
+                in_array($token_name, ['TEXTAREA', 'TITLE'], true) ? '' : $processor->get_modifiable_text(),
+            ];
+        }
+        return $processor->paused_at_incomplete_token() ? null : $tokens;
+    }
+
+
 
     /**
      * Gets the JS code for use in the jQuery validation js corresponding to this field when displaying.

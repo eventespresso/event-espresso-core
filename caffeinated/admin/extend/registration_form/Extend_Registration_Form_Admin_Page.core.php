@@ -679,26 +679,25 @@ class Extend_Registration_Form_Admin_Page extends Registration_Form_Admin_Page
         $set_column_values = $this->_set_column_values_for($this->_question_group_model);
         $QSG_ID            = $set_column_values['QSG_ID'] ?? 0;
         unset($set_column_values['QSG_ID']);
+        // Insert and update have different permissions. Never turn a create request into an update.
+        $success = false;
         if ($new_question_group && ! $QSG_ID) {
             $QSG_ID  = $this->_question_group_model->insert($set_column_values);
-            $success = $QSG_ID ? 1 : 0;
-            if ($success === 0) {
-                EE_Error::add_error(
-                    esc_html__('Something went wrong saving the question group.', 'event_espresso'),
-                    __FILE__,
-                    __FUNCTION__,
-                    __LINE__
-                );
-                $this->_redirect_after_action(
-                    false,
-                    '',
-                    '',
-                    ['action' => 'edit_question_group', 'QSG_ID' => $QSG_ID],
-                    true
-                );
-            }
-        } else {
+            $success = (bool) $QSG_ID;
+        } elseif (! $new_question_group && $QSG_ID) {
             $success = $this->_question_group_model->update($set_column_values, [['QSG_ID' => $QSG_ID]]);
+        }
+        // Zero changed rows is a valid save when only the questions or their rules changed.
+        $question_group = $success !== false ? $this->_question_group_model->get_one_by_ID($QSG_ID) : null;
+        if (! $question_group instanceof EE_Question_Group) {
+            EE_Error::add_error(
+                esc_html__('Something went wrong saving the question group.', 'event_espresso'),
+                __FILE__,
+                __FUNCTION__,
+                __LINE__
+            );
+            $this->_redirect_after_action(false, '', '', ['action' => 'question_groups'], true);
+            return;
         }
 
         $phone_question_id = EEM_Question::instance()->get_Question_ID_from_system_string(
@@ -720,9 +719,7 @@ class Extend_Registration_Form_Admin_Page extends Registration_Form_Admin_Page
                 ]
             );
         }
-        /** @type EE_Question_Group $question_group */
-        $question_group = $this->_question_group_model->get_one_by_ID($QSG_ID);
-        $questions      = $question_group->questions();
+        $questions = $question_group->questions();
         // make sure system phone question is added to list of questions for this group
         if (! isset($questions[ $phone_question_id ])) {
             $questions[ $phone_question_id ] = EEM_Question::instance()->get_one_by_ID($phone_question_id);
@@ -769,21 +766,10 @@ class Extend_Registration_Form_Admin_Page extends Registration_Form_Admin_Page
             }
         }
 
-        if ($success !== false) {
-            $msg = $new_question_group
-                ? sprintf(
-                    esc_html__('The %s has been created', 'event_espresso'),
-                    $this->_question_group_model->item_name()
-                )
-                : sprintf(
-                    esc_html__(
-                        'The %s has been updated',
-                        'event_espresso'
-                    ),
-                    $this->_question_group_model->item_name()
-                );
-            EE_Error::add_success($msg);
-        }
+        $msg = $new_question_group
+            ? esc_html__('The %s has been created', 'event_espresso')
+            : esc_html__('The %s has been updated', 'event_espresso');
+        EE_Error::add_success(sprintf($msg, $this->_question_group_model->item_name()));
         $this->_redirect_after_action(
             false,
             '',

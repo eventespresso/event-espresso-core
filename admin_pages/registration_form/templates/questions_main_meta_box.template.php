@@ -59,25 +59,19 @@ try {
 
 <div class="padding">
     <?php echo wp_kses($info_box, $allowedposttags); ?>
+    <span class="important-notice">
+        <?php
+        printf(
+            esc_html__(
+                'all fields marked with an asterisk (%1$s) are required',
+                'event_espresso'
+            ),
+            '<span class="asterisk ee-required-text">*</span>'
+        )
+        ?>
+    </span>
     <table class="ee-reg-form-questions ee-admin-two-column-layout form-table">
         <tbody>
-
-            <tr>
-                <th></th>
-                <td>
-                    <span class="important-notice">
-                        <?php
-                        printf(
-                            esc_html__(
-                                'all fields marked with an asterisk (%1$s) are required',
-                                'event_espresso'
-                            ),
-                            '<span class="asterisk ee-required-text">*</span>'
-                        )
-                        ?>
-                    </span>
-                </td>
-            </tr>
             <?php do_action('AHEE__questions_main_meta_box__template__before_table_form_table', $question); ?>
             <tr>
                 <th>
@@ -274,7 +268,7 @@ try {
                     <?php esc_html_e('Answer Options', 'event_espresso') ?>
                 </th>
                 <td>
-                    <div class="question-options-table-wrap">
+                    <div class="question-options-table-wrap ee-aria-tooltip__bounding-box">
                         <table class="question-options-table">
                             <thead>
                                 <tr>

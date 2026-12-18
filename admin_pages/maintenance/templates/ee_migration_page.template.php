@@ -269,7 +269,7 @@ if ($show_backup_db_text) { ?>
     }
     if ($show_maintenance_switch) {
         ?>
-        <h2>
+        <h2 class="ee-admin-settings-hdr">
             <span class="dashicons dashicons-admin-tools"></span>
             <?php esc_html_e('Set Event Espresso Maintenance Mode', 'event_espresso'); ?>
         </h2>

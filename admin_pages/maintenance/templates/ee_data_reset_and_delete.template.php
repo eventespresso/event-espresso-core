@@ -12,7 +12,7 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
  */
 
 ?>
-<h2>
+<h2 class="ee-admin-settings-hdr">
     <?php esc_html_e('Reset/Delete Data for Event Espresso', 'event_espresso'); ?>
 </h2>
 

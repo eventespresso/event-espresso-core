@@ -18,15 +18,15 @@ class EE_Money_Field extends EE_Float_Field
 
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      * @throws EE_Error
      * @throws ReflectionException
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::OBJECT);
         $this->decimal_values = LoaderFactory::getShared(
             'EventEspresso\core\services\helpers\DecimalValues',
@@ -41,18 +41,20 @@ class EE_Money_Field extends EE_Float_Field
      *    'no_currency_code': "$3,023.00"
      *    null: "$3,023.00<span>USD</span>"
      *
-     * @param string $value_on_field_to_be_outputted
-     * @param string $schema
+     * @param string      $value the model object field value to be displayed
+     * @param string|null $schema
      * @return string
+     * @throws EE_Error
+     * @throws ReflectionException
      */
-    public function prepare_for_pretty_echoing($value_on_field_to_be_outputted, ?string $schema = null)
+    public function prepare_for_pretty_echoing($value, ?string $schema = null)
     {
         if ($schema == 'localized_float') {
-            return parent::prepare_for_pretty_echoing($value_on_field_to_be_outputted);
+            return parent::prepare_for_pretty_echoing($value);
         }
         $display_code = $schema !== 'no_currency_code';
         // we don't use the $pretty_float because format_currency will take care of it.
-        return EEH_Template::format_currency($value_on_field_to_be_outputted, false, $display_code);
+        return EEH_Template::format_currency($value, false, $display_code);
     }
 
 
@@ -62,13 +64,16 @@ class EE_Money_Field extends EE_Float_Field
      * Also, interprets periods and commas according to the country's currency settings.
      * So if you want to pass in a string that NEEDS to interpret periods as decimal marks,typecast as a float first.
      *
-     * @param string $amount
+     * @param string $value a new value that was provided for the model object field
      * @return float
      */
-    public function prepare_for_set($amount): float
+    public function prepare_for_set($value): float
     {
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
         // now it's a float-style string or number
-        $float_val = parent::prepare_for_set($amount);
+        $float_val = parent::prepare_for_set($value);
         // round to the correctly number of decimal places for this  currency
         $float_val = $this->decimal_values->roundDecimalValue($float_val);
         // finally, cap money values so they fit nicely within the db's Decimal(12,6) schema

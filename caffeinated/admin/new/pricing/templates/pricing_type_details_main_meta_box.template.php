@@ -10,7 +10,7 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
 ?>
 
 <div class="padding">
-    <h3><?php esc_html_e('Price Type Details', 'event_espresso'); ?></h3>
+    <h2 class="ee-admin-settings-hdr"><?php esc_html_e('Price Type Details', 'event_espresso'); ?></h2>
     <table class="ee-admin-two-column-layout form-table">
         <tbody>
             <tr>

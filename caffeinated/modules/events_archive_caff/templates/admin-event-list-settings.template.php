@@ -267,7 +267,7 @@ $description = EEH_Form_Fields::prep_answer_options(
         </td>
     </tr>
 
-    <tr class="ee-feature-highlight-2024">
+    <tr class="ee-feature-highlight ee-feature-highlight-2024">
         <th>
             <label for="EED_Events_Archive_display_events_with_expired_tickets">
                 <?php esc_html_e('Display Events With Expired Tickets', 'event_espresso'); ?>
@@ -290,7 +290,7 @@ $description = EEH_Form_Fields::prep_answer_options(
                     'event_espresso'
                 ); ?>
             </p>
-            <span class="ee-feature-highlight-2024-notice">
+            <span class="ee-feature-highlight--notice">
                 ✨ <?php esc_html_e('NEW', 'event_espresso'); ?>
             </span>
         </td>

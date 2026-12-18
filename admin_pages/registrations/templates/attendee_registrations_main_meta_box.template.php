@@ -9,7 +9,6 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
 ?>
 
 <div class="admin-primary-mbox-dv">
-    <br />
     <div class="admin-primary-mbox-tbl-wrap">
         <table class="admin-primary-mbox-tbl striped">
             <thead>

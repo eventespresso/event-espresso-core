@@ -4,8 +4,8 @@ Donate link: [Support Our Work](https://eventespresso.com/pricing/?ee_ver=ee4&ut
 Tags: Events, Tickets, Event Registration, Ticket Sales, Calendar
 Requires at least: 4.5
 Requires PHP: 7.4
-Tested up to: 7.1.5
-Stable tag: 5.0.63
+Tested up to: 7.2
+Stable tag: 5.0.64
 License: GPL2
 
 The best events plugin with event registration, free and paid ticket sales, event registration forms, PayPal payments, automatic emails, and more!
@@ -272,6 +272,23 @@ For detailed installation and setup instructions, visit our [documentation](http
 8. Customizable Country Settings
 
 == Changelog ==
+
+= **v5.0.64** =
+**Added**
+* Add a payment webhook route (ee-webhooks/v1/payments) that works with any payment gateway
+* Add conditional logic for question groups with the Advanced Registration Forms add-on
+**Fixed**
+* Fix a fatal error on Event Espresso admin pages when another plugin's body class filter returns null
+* Fix the PayPal Commerce Connect button and the error log fallback
+* Fix HTML textarea validation on WordPress 7.2
+* Send percentage line items to PayPal Commerce with their amount
+* Fix PayPal Checkout orders that were rejected as another checkout
+**Changed**
+* Add 3D Secure (3DS) support to PayPal Commerce
+* Update the shared admin styles for the redesigned Promotions add-on screens
+* Improve the admin styles, with responsive list tables and fixed form labels
+**Security**
+* Save registration answer values as text to block object injection
 
 = **v5.0.63** =
 **Added**

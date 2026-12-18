@@ -30,7 +30,7 @@ try {
 
 <div class="questions-group-wrap ee-layout-row">
     <div id="group-details" class="edit-group">
-        <h2><?php esc_html_e('Question Group Details', 'event_espresso'); ?></h2>
+        <h2 class="ee-admin-settings-hdr"><?php esc_html_e('Question Group Details', 'event_espresso'); ?></h2>
         <table class="ee-admin-two-column-layout form-table">
             <tbody>
 
@@ -202,12 +202,21 @@ try {
                     </td>
                 </tr>
 
+                <?php
+                /**
+                 * adds rows to the question group details table
+                 *
+                 * @param EE_Question_Group $question_group
+                 */
+                do_action('AHEE__question_groups_main_meta_box__template__after_table_form_table', $question_group);
+                ?>
+
             </tbody>
         </table>
     </div>
 
     <div id="group-questions" class="edit-group question-group-questions-container">
-        <h2><?php esc_html_e('Questions', 'event_espresso'); ?></h2>
+        <h2 class="ee-admin-settings-hdr"><?php esc_html_e('Questions', 'event_espresso'); ?></h2>
         <div class="question-group-questions">
             <p class='ee-status-outline ee-status-bg--info'>
                 <?php

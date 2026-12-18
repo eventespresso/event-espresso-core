@@ -17,12 +17,12 @@ class EE_WP_User_Field extends EE_Foreign_Key_Int_Field
      * always get_current_user_id() and the model pointed to is always WP_User
      *
      * @param string  $table_column name fo column for field
-     * @param string  $nicename     should eb internationalized with esc_html__('blah','event_espresso')
+     * @param string  $nice_name    should eb internationalized with esc_html__('blah','event_espresso')
      * @param boolean $nullable
      */
-    public function __construct($table_column, $nicename, $nullable)
+    public function __construct(string $table_column, string $nice_name, bool $nullable)
     {
-        parent::__construct($table_column, $nicename, $nullable, null, 'WP_User');
+        parent::__construct($table_column, $nice_name, $nullable, null, 'WP_User');
     }
 
     /**

@@ -11,40 +11,24 @@ class EE_JSON_Field extends EE_Model_Field_Base
 
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      */
     public function __construct(
-        $table_column,
-        $nicename,
-        $nullable,
+        string $table_column,
+        string $nice_name,
+        bool $nullable,
         $default_value = null
     ) {
         $this->json_data_handler = new JsonDataHandler();
         $this->json_data_handler->configure(
             JsonDataHandler::DATA_TYPE_OBJECT
         );
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::STRING);
         $this->setDataType(DataType::STRING);
     }
-
-
-    // /**
-    //  * When get() is called on a model object (eg EE_Event), before returning its value,
-    //  * call this function on it, allowing us to customize the returned value based on
-    //  * the field's type. Eg, we may want to unserialize it, strip tags, etc. By default,
-    //  * we simply return it.
-    //  *
-    //  * @param mixed $value_of_field_on_model_object
-    //  * @return mixed
-    //  */
-    // public function prepare_for_get($value_of_field_on_model_object)
-    // {
-    //     // return $this->json_data_handler->decodeJson($value_of_field_on_model_object);
-    //     return $value_of_field_on_model_object;
-    // }
 
 
     /**
@@ -56,12 +40,15 @@ class EE_JSON_Field extends EE_Model_Field_Base
      * (once the value is on the model object, it may be used in other ways besides putting it into the DB
      * so it's best to validate it right away).
      *
-     * @param mixed $value_inputted_for_field_on_model_object
+     * @param mixed $value a new value that was provided for the model object field
      * @return string
      */
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
-        return $this->json_data_handler->encodeData($value_inputted_for_field_on_model_object);
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
+        return $this->json_data_handler->encodeData($value);
     }
 
 
@@ -70,11 +57,14 @@ class EE_JSON_Field extends EE_Model_Field_Base
      * value to prepare it for insertion into the db. Generally this converts
      * the validated input on the model object into the format used in the DB.
      *
-     * @param mixed $value_of_field_on_model_object
+     * @param mixed $value the value set on the model object field
      * @return string
      */
-    public function prepare_for_use_in_db($value_of_field_on_model_object)
+    public function prepare_for_use_in_db($value)
     {
-        return $this->json_data_handler->encodeData($value_of_field_on_model_object);
+        if ($this->hasDatabaseInputNormalizer()) {
+            return $this->normalizeDatabaseInput($value);
+        }
+        return $this->json_data_handler->encodeData($value);
     }
 }

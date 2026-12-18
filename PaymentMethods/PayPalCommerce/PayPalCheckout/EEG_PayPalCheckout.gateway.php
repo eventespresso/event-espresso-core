@@ -3,10 +3,10 @@
 use EventEspresso\core\services\loaders\LoaderFactory;
 use EventEspresso\core\services\request\Request;
 use EventEspresso\core\services\request\RequestInterface;
+use EventEspresso\PaymentMethods\PayPalCommerce\api\ResponseMessage;
 use EventEspresso\PaymentMethods\PayPalCommerce\domain\Domain;
-use EventEspresso\PaymentMethods\PayPalCommerce\PayPalCheckout\domain\OrderIssues;
-use EventEspresso\PaymentMethods\PayPalCommerce\PayPalCheckout\domain\OrderStatus;
-use EventEspresso\PaymentMethods\PayPalCommerce\tools\currency\CurrencyManager;
+use EventEspresso\PaymentMethods\PayPalCommerce\PayPalCheckout\BillingDetails;
+use EventEspresso\PaymentMethods\PayPalCommerce\PayPalCheckout\domain\OrderInspector;
 use EventEspresso\PaymentMethods\PayPalCommerce\tools\logging\PayPalLogger;
 
 /**
@@ -75,9 +75,22 @@ class EEG_PayPalCheckout extends EE_Onsite_Gateway
         $request         = LoaderFactory::getLoader()->getShared(RequestInterface::class);
         $post_parameters = $request instanceof Request ? $request->postParams() : $_POST;
         // Check the payment.
-        $this->payment = $this->validatePayment($payment, $post_parameters);
-        if ($this->payment->details() === 'error' && $this->payment->status() === EEM_Payment::status_id_failed) {
-            return $this->payment;
+        if (! $payment instanceof EE_Payment) {
+            return EEG_PayPalCheckout::updatePaymentStatus(
+                EE_Payment::new_instance(),
+                $this->_pay_model->failed_status(),
+                $post_parameters,
+                esc_html__('Error. No associated payment was found.', 'event_espresso')
+            );
+        }
+        $this->payment = $payment;
+        // Verify the nonce before capturing payment for this (possibly logged-out) request.
+        $order_nonce = (string) ($post_parameters['pp_order_nonce'] ?? '');
+        if (! wp_verify_nonce($order_nonce, Domain::CAPTURE_ORDER_NONCE_NAME)) {
+            return $this->decline(
+                $post_parameters,
+                esc_html__('Security check failed. Please refresh the page and try again.', 'event_espresso')
+            );
         }
         $this->transaction = $this->validateTransaction($this->payment, $post_parameters);
         if (! $this->transaction instanceof EE_Transaction) {
@@ -88,63 +101,83 @@ class EEG_PayPalCheckout extends EE_Onsite_Gateway
             return $this->payment;
         }
         if (empty($post_parameters['pp_order_id'])) {
-            return EEG_PayPalCheckout::updatePaymentStatus(
-                $this->payment,
-                EEM_Payment::status_id_declined,
+            return $this->decline(
                 $post_parameters,
                 esc_html__('Can\'t charge the Order. The Order ID is missing.', 'event_espresso')
             );
         }
+        return $this->processDirectPayment($payment_method, $post_parameters, $billing_info);
+    }
+
+
+    /**
+     * Validate and process the direct payment.
+     *
+     * @param EE_Payment_Method $payment_method
+     * @param array             $post_parameters
+     * @param array             $billing_info
+     * @return EE_Payment
+     * @throws EE_Error
+     * @throws ReflectionException
+     */
+    public function processDirectPayment(
+        EE_Payment_Method $payment_method,
+        array             $post_parameters,
+        array             $billing_info
+    ): EE_Payment {
         // Get the order details.
         $order_id = sanitize_text_field($post_parameters['pp_order_id']);
+        // The ID is concatenated into the orders API URL, so check its shape before anything else uses it.
+        if (! OrderInspector::isValidOrderId($order_id)) {
+            return $this->decline(
+                $post_parameters,
+                esc_html__('The Order ID is not valid.', 'event_espresso')
+            );
+        }
         if ($order_id !== $this->transaction->get_extra_meta(Domain::META_KEY_ORDER_ID, true, '')) {
-            return EEG_PayPalCheckout::updatePaymentStatus(
-                $this->payment,
-                EEM_Payment::status_id_declined,
+            return $this->decline(
                 $post_parameters,
                 esc_html__('This PayPal order belongs to another transaction.', 'event_espresso')
             );
         }
+        $pre_capture_order = $this->getOrderDetails($order_id, $payment_method);
         // Check that the order can pay this transaction before any money moves.
-        $order_details  = EED_PayPalCommerce::getOrderDetails($order_id, $this->transaction, $payment_method);
-        $order_mismatch = EEG_PayPalCheckout::orderMismatchMessage($order_details, $this->transaction->ID());
-        if ($order_mismatch) {
-            return EEG_PayPalCheckout::updatePaymentStatus(
-                $this->payment,
-                EEM_Payment::status_id_declined,
-                $order_details,
-                $order_mismatch
-            );
+        $order_check = OrderInspector::orderMatchesTransaction($pre_capture_order, $this->transaction->ID());
+        if (! $order_check->passed()) {
+            return $this->decline($pre_capture_order, $order_check->message());
+        }
+        // 3D Secure only applies to card payments.
+        if (
+            empty($pre_capture_order['status'])
+            || ! empty($pre_capture_order['payment_source']['card'])
+        ) {
+            $three_d_secure = OrderInspector::threeDSecureResult($pre_capture_order);
+            if (! $three_d_secure->passed()) {
+                return $this->decline($pre_capture_order, $three_d_secure->message());
+            }
         }
         // Capture the order.
-        $capture_status = EED_PayPalCommerce::captureOrder($this->transaction, $payment_method, $order_id);
+        $capture_status = $this->captureOrder($order_id, $payment_method);
         // Check the order status.
-        $order_details = EED_PayPalCommerce::getOrderDetails($order_id, $this->transaction, $payment_method);
-        $order_status  = $this->isOrderCompleted($order_details, $capture_status);
-        if (! $order_status['completed']) {
-            return EEG_PayPalCheckout::updatePaymentStatus(
-                $this->payment,
-                EEM_Payment::status_id_declined,
-                $order_details,
-                $order_status['message'] ?? ''
-            );
+        $order_details = $this->getOrderDetails($order_id, $payment_method);
+        $order_status  = OrderInspector::orderCompleted($order_details, $capture_status);
+        if (! $order_status->passed()) {
+            return $this->decline($order_details, $order_status->message());
         }
-        $reference = EEG_PayPalCheckout::paymentReference($order_details);
+        $reference = OrderInspector::paymentReference($order_details);
         if (
             $reference
             && EEM_Payment::instance()->exists(
                 [['PAY_txn_id_chq_nmbr' => $reference, 'PAY_ID' => ['!=', $this->payment->ID()]]]
             )
         ) {
-            return EEG_PayPalCheckout::updatePaymentStatus(
-                $this->payment,
-                EEM_Payment::status_id_declined,
+            return $this->decline(
                 $order_details,
                 esc_html__('This PayPal payment is already recorded on another payment.', 'event_espresso')
             );
         }
         // Looks like all is good. Mark payment as a success.
-        $this->saveBillingDetails($order_details, $billing_info, $this->payment);
+        BillingDetails::save($this->transaction, $order_details, $billing_info, $this->payment);
         return EEG_PayPalCheckout::updatePaymentStatus(
             $this->payment,
             EEM_Payment::status_id_approved,
@@ -154,84 +187,53 @@ class EEG_PayPalCheckout extends EE_Onsite_Gateway
 
 
     /**
-     * Returns why the order cannot pay the transaction, or an empty string when it can.
+     * Decline the current payment and log the response that caused it.
      *
-     * @param array $order          Order details from the PayPal API.
-     * @param int   $transaction_id The transaction that the payment is for.
+     * @param array|string $response_data
+     * @param string       $update_message
+     * @return EE_Payment
+     * @throws EE_Error
+     * @throws ReflectionException
+     * @since 5.0.64
      */
-    public static function orderMismatchMessage(array $order, int $transaction_id): string
+    protected function decline($response_data, string $update_message): EE_Payment
     {
-        if (! empty($order['error'])) {
-            return $order['message'] ?? esc_html__('PayPal could not confirm this order.', 'event_espresso');
-        }
-        $purchase_unit = $order['purchase_units'][0] ?? [];
-        if ((string) ($purchase_unit['custom_id'] ?? '') !== (string) $transaction_id) {
-            return esc_html__('This PayPal order belongs to another transaction.', 'event_espresso');
-        }
-        if (($purchase_unit['amount']['currency_code'] ?? '') !== CurrencyManager::currencyCode()) {
-            return esc_html__('This PayPal order is not in the currency of this registration.', 'event_espresso');
-        }
-        return '';
-    }
-
-
-    /**
-     * The PayPal reference that EE stores on an approved payment: the capture ID, else the order ID.
-     *
-     * @param array $response_data Order details from the PayPal API.
-     */
-    public static function paymentReference(array $response_data): string
-    {
-        return (string) (
-            $response_data['purchase_units'][0]['payments']['captures'][0]['id'] ?? $response_data['id'] ?? ''
+        return EEG_PayPalCheckout::updatePaymentStatus(
+            $this->payment,
+            EEM_Payment::status_id_declined,
+            $response_data,
+            $update_message
         );
     }
 
 
     /**
-     * Validate the Order.
+     * Fetch order details from PayPal for the current transaction.
      *
-     * @param array $order
-     * @param array $capture_status
-     * @return array ['completed' => {boolean}, 'message' => {string}]
+     * @param string            $order_id
+     * @param EE_Payment_Method $payment_method
+     * @return array
+     * @throws EE_Error
+     * @throws ReflectionException
      */
-    public static function isOrderCompleted(array $order, array $capture_status = []): array
+    protected function getOrderDetails(string $order_id, EE_Payment_Method $payment_method): array
     {
-        $conclusion = [
-            'completed' => false,
-            'details'   => $order,
-        ];
-        if (! empty($order['error'])) {
-            $conclusion['message'] = $order['message'] ?? $order['error'];
-        } elseif (empty($order['status'])) {
-            $conclusion['message'] = esc_html__(
-                'There was an error with this payment. The status of the Order could not be determined.',
-                'event_espresso'
-            );
-        } elseif (! empty($order['purchase_units'][0]['payments']['captures'][0]['status'])
-                  && $order['purchase_units'][0]['payments']['captures'][0]['status'] !== OrderStatus::COMPLETED
-        ) {
-            $conclusion['message'] = esc_html__(
-                'This payment was declined or failed validation. Please check the payment and billing information you provided.',
-                'event_espresso'
-            );
-        } elseif (
-            $order['status'] !== OrderStatus::COMPLETED
-            // That order status could be 'APPROVED' on an 'ORDER_ALREADY_CAPTURED' event.
-            && (empty($capture_status['details'][0]['issue'])
-                || $capture_status['details'][0]['issue'] !== OrderIssues::ORDER_ALREADY_CAPTURED
-            )
-        ) {
-            $conclusion['message'] = esc_html__(
-                'There was an error with this payment. Order was not approved.',
-                'event_espresso'
-            );
-        } else {
-            // If we didn't fail on the above, the Order should be considered valid.
-            $conclusion['completed'] = true;
-            $conclusion['message']   = esc_html__('Order Valid.', 'event_espresso');
-        }
-        return $conclusion;
+        return EED_PayPalCommerce::getOrderDetails($order_id, $this->transaction, $payment_method);
+    }
+
+
+    /**
+     * Capture the PayPal order for the current transaction.
+     *
+     * @param string            $order_id
+     * @param EE_Payment_Method $payment_method
+     * @return array
+     * @throws EE_Error
+     * @throws ReflectionException
+     */
+    protected function captureOrder(string $order_id, EE_Payment_Method $payment_method): array
+    {
+        return EED_PayPalCommerce::captureOrder($this->transaction, $payment_method, $order_id);
     }
 
 
@@ -262,7 +264,7 @@ class EEG_PayPalCheckout extends EE_Onsite_Gateway
             if (! empty($amount)) {
                 $payment->set_amount((float) $amount);
             }
-            $payment->set_txn_id_chq_nmbr(EEG_PayPalCheckout::paymentReference($response_data));
+            $payment->set_txn_id_chq_nmbr(OrderInspector::paymentReference($response_data));
         } else {
             $default_message = sprintf(
                 esc_html__(
@@ -273,107 +275,13 @@ class EEG_PayPalCheckout extends EE_Onsite_Gateway
                 EE_Registry::instance()->CFG->organization->get_pretty('email')
             );
         }
-        // Try getting a better error message from the response.
-        $response_message = EEG_PayPalCheckout::getResponseMessage($response_data, $update_message ?: $default_message);
+        // SPCO shows the gateway response to the attendee, so it carries the plain message only.
+        $buyer_message    = $update_message ?: $default_message;
+        $response_message = ResponseMessage::forResponse($response_data, $buyer_message);
         PayPalLogger::errorLog($response_message, $response_data, $paypal_pm, false, $payment->transaction());
         $payment->set_status($status);
         $payment->set_details($response_message);
-        $payment->set_gateway_response($response_message);
-        $payment->save();
-        return $payment;
-    }
-
-
-    /**
-     * Validate the payment.
-     *
-     * @param array|string $response_data
-     * @param string|null  $message
-     * @return string
-     */
-    public static function getResponseMessage($response_data, ?string $message): string
-    {
-        $new_message = $message;
-        if (is_string($response_data)) {
-            // Try to decode.
-            $decoded_response = json_decode($response_data, true);
-            if ($decoded_response && is_array($decoded_response)) {
-                $response_data = $decoded_response;
-            }
-        }
-        if (is_array($response_data)) {
-            // Do we have a capture status ?
-            if (! empty($response_data['purchase_units']['0']['payments']['captures'][0]['status'])) {
-                $new_message .= sprintf(
-                /* translators: 1: <br/><br/>, 2: payment capture status */
-                    esc_html__('%1$sPayment capture status: %2$s', 'event_espresso'),
-                    '<br/><br/>',
-                    $response_data['purchase_units']['0']['payments']['captures'][0]['status']
-                );
-            }
-            if (
-                ! empty($response_data['purchase_units']['0']['payments']['captures'][0]['processor_response'])
-                && is_array($response_data['purchase_units']['0']['payments']['captures'][0]['processor_response'])
-            ) {
-                $new_message        .= sprintf(
-                /* translators: 1: <br/><br/> */
-                    esc_html__('%1$sProcessor responded: ', 'event_espresso'),
-                    '<br/><br/>'
-                );
-                $processor_response =
-                    $response_data['purchase_units']['0']['payments']['captures'][0]['processor_response'];
-                $iteration          = 1;
-                $foreach_count      = count($processor_response);
-                foreach ($processor_response as $key => $value) {
-                    $new_message .= " $key: $value";
-                    $new_message .= $iteration < $foreach_count ? ', ' : '.';
-                    $iteration++;
-                }
-            }
-            if (
-                ! empty($response_data['details'][0]['description'])
-                && ! empty($response_data['details'][0]['issue'])
-            ) {
-                $iteration     = 1;
-                $new_message   .= sprintf(
-                /* translators: 1: <br/><br/> */
-                    esc_html__('%1$sError details: ', 'event_espresso'),
-                    '<br/><br/>'
-                );
-                $foreach_count = count($response_data['details'][0]);
-                foreach ($response_data['details'][0] as $key => $value) {
-                    $new_message .= "$key: $value";
-                    $new_message .= $iteration < $foreach_count ? ', ' : '';
-                    $iteration++;
-                }
-            }
-        }
-        return $new_message;
-    }
-
-
-    /**
-     * Validate the payment.
-     *
-     * @param EE_Payment|null $payment
-     * @param array           $post_parameters
-     * @return EE_Payment
-     * @throws EE_Error
-     * @throws ReflectionException
-     */
-    public function validatePayment(?EE_Payment $payment, array $post_parameters): EE_Payment
-    {
-        // Check the payment.
-        if (! $payment instanceof EE_Payment) {
-            $payment       = EE_Payment::new_instance();
-            $error_message = esc_html__('Error. No associated payment was found.', 'event_espresso');
-            return EEG_PayPalCheckout::updatePaymentStatus(
-                $payment,
-                $this->_pay_model->failed_status(),
-                $post_parameters,
-                $error_message
-            );
-        }
+        $payment->set_gateway_response($buyer_message);
         return $payment;
     }
 
@@ -411,80 +319,5 @@ class EEG_PayPalCheckout extends EE_Onsite_Gateway
             }
         }
         return $transaction;
-    }
-
-
-    /**
-     * Save transaction details, like billing information.
-     *
-     * @param array      $order
-     * @param array      $billing
-     * @param EE_Payment $payment
-     * @return void
-     * @throws EE_Error
-     * @throws ReflectionException
-     */
-    public function saveBillingDetails(array $order, array $billing, EE_Payment $payment): void
-    {
-        $primary_reg = $this->transaction->primary_registration();
-        $att         = $primary_reg instanceof EE_Registration ? $primary_reg->attendee() : null;
-        if (! $att instanceof EE_Attendee) {
-            // I guess we are done here then. Just save what we have.
-            $payment->set_details($order);
-            return;
-        }
-        // Defaults:
-        $billing['credit_card'] = 'empty';
-        $billing['first_name']  = empty($billing['first_name']) ? ($att->fname() ?: 'empty') : $billing['first_name'];
-        $billing['last_name']   = empty($billing['last_name']) ? ($att->lname() ?: 'empty') : $billing['last_name'];
-        $billing['email']       = empty($billing['email']) ? ($att->email() ?: 'empty') : $billing['email'];
-        $billing['country']     = empty($billing['country']) ? ($att->country() ?: 'empty') : $billing['country'];
-        $billing['city']        = empty($billing['city']) ? ($att->city() ?: 'empty') : $billing['city'];
-        $billing['state']       = empty($billing['state']) ? ($att->state_name() ?: 'empty') : $billing['state'];
-        $billing['address']     = empty($billing['address']) ? ($att->address() ?: 'empty') : $billing['address'];
-        $billing['address2']    = empty($billing['address2']) ? ($att->address2() ?: 'empty') : $billing['address2'];
-        $billing['zip']         = empty($billing['zip']) ? ($att->zip() ?: 'empty') : $billing['zip'];
-        $billing['phone']       = empty($billing['phone']) ? ($att->phone() ?: 'empty') : $billing['phone'];
-
-        // Try getting the payer information from the payment source (PayPal).
-        if (! empty($order['payment_source'])) {
-            // A card (ACDC) payment ?
-            if (! empty($order['payment_source']['card'])) {
-                $payer = $order['payment_source']['card'];
-                // Or maybe a PayPal Express payment ?
-            } elseif (! empty($order['payment_source']['paypal'])) {
-                $payer = $order['payment_source']['paypal'];
-            }
-            if (! empty($payer)) {
-                if (! empty($payer['name'])) {
-                    // Yup, payment_source card vs PayPal have different info about the payer. So need to differentiate.
-                    if (is_string($payer['name'])) {
-                        $full_name             = explode(' ', $payer['name']);
-                        $billing['first_name'] = $full_name[0] ?? $billing['first_name'];
-                        $billing['last_name']  = $full_name[1] ?? $billing['last_name'];
-                    }
-                    // PayPal info on the Payment:
-                    if (is_array($payer['name'])) {
-                        $billing['first_name'] = $payer['name']['given_name'] ?? $billing['first_name'];
-                        $billing['last_name']  = $payer['name']['surname'] ?? $billing['last_name'];
-                    }
-                }
-                // Possible info on the payer.
-                $billing['credit_card'] = $payer['last_digits'] ?? $billing['credit_card'];
-                $billing['email']       = $payer['email_address'] ?? $billing['email'];
-                $billing['country']     = $payer['address']['country_code'] ?? $billing['country'];
-                $billing['city']        = $payer['address']['city'] ?? $billing['city'];
-                $billing['state']       = $payer['address']['state'] ?? $billing['state'];
-                $billing['address']     = $payer['address']['address'] ?? $billing['address'];
-                $billing['zip']         = $payer['address']['zip'] ?? $billing['zip'];
-            }
-        }
-        // Update attendee billing info in the transaction details.
-        $payment_method = $this->transaction->payment_method();
-        $post_meta_name = $payment_method instanceof EE_Payment_Method
-                          && $payment_method->type_obj() instanceof EE_PMT_Base
-            ? 'billing_info_' . $payment_method->type_obj()->system_name()
-            : '';
-        update_post_meta($att->ID(), $post_meta_name, $billing);
     }
 }

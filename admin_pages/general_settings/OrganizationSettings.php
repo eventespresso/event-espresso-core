@@ -274,19 +274,19 @@ class OrganizationSettings extends FormHandler
                 EEH_HTML::h2(
                     esc_html__('Social Links', 'event_espresso')
                     . ' '
-                    . EEH_HTML::span(EEH_Template::get_help_tab_link('social_links_info'))
-                    . EEH_HTML::br()
-                    . EEH_HTML::p(
-                        esc_html__(
-                            'Enter any links to social accounts for your organization here',
-                            'event_espresso'
-                        ),
-                        '',
-                        'description'
-                    ),
+                    . EEH_HTML::span(EEH_Template::get_help_tab_link('social_links_info')),
                     '',
                     'social-links-hdr'
                 )
+                . EEH_HTML::p(
+                    esc_html__(
+                        'Enter any links to social accounts for your organization here',
+                        'event_espresso'
+                    ),
+                    '',
+                    'ee-status-outline ee-status-bg--info'
+                )
+                . EEH_HTML::br()
             ),
             'organization_facebook'   => new EE_Text_Input(
                 [

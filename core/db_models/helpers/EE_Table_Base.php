@@ -33,9 +33,9 @@ abstract class EE_Table_Base
     /**
      * Whether this table is a global table (in multisite) or specific to site.
      *
-     * @var bool|null
+     * @var bool
      */
-    protected ?bool $_global;
+    protected bool $_global;
 
 
     /**
@@ -50,7 +50,7 @@ abstract class EE_Table_Base
         $this->_global = $global;
         $prefix        = $this->get_table_prefix();
         // if they added the prefix, let's remove it because we delay adding the prefix until right when it's needed.
-        if (strpos($table_name, $prefix) === 0) {
+        if (str_starts_with($table_name, $prefix)) {
             $table_name = substr_replace($table_name, '', 0, strlen($prefix));
         }
         $this->_table_name = $table_name;
@@ -61,10 +61,10 @@ abstract class EE_Table_Base
     /**
      * This returns the table prefix for the current model state.
      *
-     * @return string
      * @global wpdb $wpdb
+     * @return string
      */
-    public function get_table_prefix()
+    public function get_table_prefix(): string
     {
         global $wpdb;
         if ($this->_global) {
@@ -79,7 +79,7 @@ abstract class EE_Table_Base
      *
      * @param string $table_alias
      */
-    public function _construct_finalize_with_alias(string $table_alias)
+    public function _construct_finalize_with_alias(string $table_alias): void
     {
         $this->_table_alias = $table_alias;
     }
@@ -90,7 +90,7 @@ abstract class EE_Table_Base
      *
      * @return string
      */
-    public function get_table_name()
+    public function get_table_name(): string
     {
         return $this->get_table_prefix() . $this->_table_name;
     }
@@ -102,7 +102,7 @@ abstract class EE_Table_Base
      * @return string
      * @throws EE_Error
      */
-    public function get_table_alias()
+    public function get_table_alias(): string
     {
         if (! $this->_table_alias) {
             throw new EE_Error("You must call _construct_finalize_with_alias before using the EE_Table_Base. Did you forget to call parent::__construct at the end of your EEMerimental_Base child's __construct?");
@@ -112,9 +112,9 @@ abstract class EE_Table_Base
 
 
     /**
-     * @return string name of column of PK
+     * @return string|null name of column of PK
      */
-    public function get_pk_column()
+    public function get_pk_column(): ?string
     {
         return $this->_pk_column;
     }
@@ -124,19 +124,21 @@ abstract class EE_Table_Base
      * returns a string with the table alias, a period, and the private key's column.
      *
      * @return string
+     * @throws EE_Error
      */
-    public function get_fully_qualified_pk_column()
+    public function get_fully_qualified_pk_column(): string
     {
-        return $this->get_table_alias() . "." . $this->get_pk_column();
+        // EEM_Term_Relationship does NOT have a primary key, so check first
+        return $this->_pk_column ? $this->get_table_alias() . ".$this->_pk_column" : $this->get_table_alias();
     }
 
 
     /**
-     * returns the special sql for a inner select with a limit.
+     * returns the special SQL for an inner select with a limit.
      *
-     * @return string    SQL select
+     * @return string SQL select
      */
-    public function get_select_join_limit($limit)
+    public function get_select_join_limit($limit): string
     {
         $limit = is_array($limit) ? 'LIMIT ' . implode(',', array_map('intval', $limit)) : 'LIMIT ' . (int) $limit;
         return SP . '(SELECT * FROM ' . $this->_table_name . SP . $limit . ') AS ' . $this->_table_alias;
@@ -144,12 +146,12 @@ abstract class EE_Table_Base
 
 
     /**
-     * Returns whether or not htis is a global table (ie, on multisite there's
+     * Returns whether this is a global table (ie, on multisite there's
      * only one of these tables, on the main blog)
      *
-     * @return boolean
+     * @return bool
      */
-    public function is_global()
+    public function is_global(): bool
     {
         return $this->_global;
     }

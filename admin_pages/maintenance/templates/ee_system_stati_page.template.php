@@ -124,14 +124,16 @@ function ee_recurse_into_array_for_display($data, $depth = 0, $td = true)
 
 ?>
 
-<h1>
+<h2 class="ee-admin-settings-hdr">
     <?php esc_html_e("System Information", "event_espresso"); ?>
-    <a class='button--secondary'
+    &nbsp;&nbsp;&nbsp;
+    <a class='button button--secondary button--small'
        href="<?php echo esc_url_raw($download_system_status_url); ?>"
     >
+        <span class="dashicons dashicons-download"></span>
         <?php esc_html_e('Download to File', 'event_espresso'); ?>
     </a>
-</h1>
+</h2>
 <div class='ee-system-stati-dv'>
     <?php ee_recurse_into_array_for_display($system_stati) ?>
 </div>

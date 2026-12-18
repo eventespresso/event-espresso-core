@@ -1,10 +1,13 @@
 <?php
 
+use EventEspresso\core\domain\Domain;
 use EventEspresso\core\exceptions\InvalidDataTypeException;
 use EventEspresso\core\exceptions\InvalidInterfaceException;
 use EventEspresso\core\services\database\TableAnalysis;
 use EventEspresso\core\services\database\TableManager;
 use EventEspresso\core\services\loaders\LoaderFactory;
+use EventEspresso\core\services\payments\notifications\PaymentNotificationReceiver;
+use EventEspresso\core\services\payments\notifications\PaymentNotificationUrl;
 use EventEspresso\core\services\payments\PaymentProcessorFees;
 use EventEspresso\core\services\request\sanitizers\AllowedTags;
 
@@ -540,6 +543,7 @@ class Payments_Admin_Page extends EE_Admin_Page
             [
                 'pci_dss_compliance'      => $this->_pci_dss_compliance($payment_method),
                 'currency_support'        => $this->_currency_support($payment_method),
+                'notification_url'        => $this->notificationUrl($payment_method),
                 'payment_method_settings' => $this->_payment_method_settings($payment_method),
                 'update'                  => $this->_update_payment_method_button($payment_method),
                 'deactivate'              => $this->_deactivate_payment_method_button($payment_method),
@@ -612,6 +616,65 @@ class Payments_Admin_Page extends EE_Admin_Page
                         '',
                         'ee-status-outline ee-status-bg--info'
                     )
+                )
+            )
+        );
+    }
+
+
+    /**
+     * Read-only notification URL row for payment methods whose gateway receives processor notifications.
+     * Add-ons can suppress or relocate it by unsetting 'notification_url' in
+     * FHEE__Payments_Admin_Page___generate_payment_method_settings_form__form_subsections.
+     *
+     * @param EE_Payment_Method $payment_method
+     * @return EE_Form_Section_HTML|null
+     * @throws EE_Error
+     * @throws ReflectionException
+     */
+    protected function notificationUrl(EE_Payment_Method $payment_method): ?EE_Form_Section_HTML
+    {
+        if (! $payment_method->ID()) {
+            return null;
+        }
+        $gateway = $payment_method->type_obj()->get_gateway();
+        if (! $gateway instanceof PaymentNotificationReceiver) {
+            return null;
+        }
+        $plain_permalink_notice = ! PaymentNotificationUrl::hasPrettyPermalinks()
+            ? EEH_HTML::div(
+                esc_html__(
+                    'This site uses plain permalinks, so the URL contains a query string. Some processors (for example Authorize.net) reject such URLs. Enable pretty permalinks under Settings > Permalinks.',
+                    'event_espresso'
+                ),
+                '',
+                'ee-status-outline ee-status-bg--warning'
+            )
+            : '';
+        return new EE_Form_Section_HTML(
+            EEH_HTML::tr(
+                EEH_HTML::th(
+                    EEH_HTML::label(esc_html__('Notification URL', 'event_espresso'))
+                )
+                . EEH_HTML::td(
+                    EEH_HTML::div(
+                        '<code>' . esc_html(PaymentNotificationUrl::forPaymentMethod($payment_method)) . '</code>',
+                        '',
+                        'ee-payment-notification-url'
+                    )
+                    . EEH_HTML::p(
+                        sprintf(
+                            /* translators: %s: brand name */
+                            esc_html__(
+                                'Register this URL with your payment processor so it can notify %s when a payment is captured outside of checkout.',
+                                'event_espresso'
+                            ),
+                            esc_html(Domain::brandName())
+                        ),
+                        '',
+                        'description'
+                    )
+                    . $plain_permalink_notice
                 )
             )
         );

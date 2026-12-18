@@ -4,6 +4,7 @@ namespace EventEspresso\core\domain\entities\routing\handlers\shared;
 
 use EE_Dependency_Map;
 use EED_Core_Rest_Api;
+use EventEspresso\core\services\payments\notifications\PaymentNotificationRoute;
 use EventEspresso\core\services\routing\Route;
 
 /**
@@ -75,6 +76,7 @@ class RestApiRequests extends Route
     protected function requestHandler(): bool
     {
         EED_Core_Rest_Api::set_hooks_both();
+        add_action('rest_api_init', [PaymentNotificationRoute::class, 'register']);
         return true;
     }
 }

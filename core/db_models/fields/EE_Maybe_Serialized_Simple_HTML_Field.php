@@ -15,16 +15,19 @@ class EE_Maybe_Serialized_Simple_HTML_Field extends EE_Maybe_Serialized_Text_Fie
     /**
      * removes all non-basic tags when setting
      *
-     * @param string $value_inputted_for_field_on_model_object
+     * @param string $value a new value that was provided for the model object field
      * @return string
      */
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
-        return parent::prepare_for_set($this->_remove_tags($value_inputted_for_field_on_model_object));
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
+        return parent::prepare_for_set($this->_remove_tags($value));
     }
 
     /**
-     * Remove any non-"simple" html tags. @see EE_Simple_HTML_Field
+     * Remove any non-"simple" HTML tags. @see EE_Simple_HTML_Field
      *
      * @param array|string $value
      * @return array|string
@@ -44,12 +47,15 @@ class EE_Maybe_Serialized_Simple_HTML_Field extends EE_Maybe_Serialized_Text_Fie
     /**
      * In case unsafe data somehow got inserted into the database, we want to remove tags again
      *
-     * @param array|string $value_found_in_db_for_model_object
+     * @param array|string $value a value that was just retrieved from the DB for the model object field
      * @return array|string
      */
-    public function prepare_for_set_from_db($value_found_in_db_for_model_object)
+    public function prepare_for_set_from_db($value)
     {
-        return $this->_remove_tags(parent::prepare_for_set_from_db($value_found_in_db_for_model_object));
+        if ($this->hasDatabaseOutputNormalizer()) {
+            return $this->normalizeDatabaseOutput($value);
+        }
+        return $this->_remove_tags(parent::prepare_for_set_from_db($value));
     }
 
 
@@ -59,7 +65,7 @@ class EE_Maybe_Serialized_Simple_HTML_Field extends EE_Maybe_Serialized_Text_Fie
      * @global array $allowedtags
      * @return array
      */
-    public function _get_allowed_tags()
+    public function _get_allowed_tags(): array
     {
         return apply_filters(
             'FHEE__EE_Maybe_Serialized_Simple_HTML_Field___get_allowed_tags',

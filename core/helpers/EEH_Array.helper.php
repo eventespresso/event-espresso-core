@@ -1,5 +1,7 @@
 <?php
 
+use EventEspresso\core\services\converters\SerializedData;
+
 /**
  * EE_Array
  * This is a helper utility class that provides different helpers related to array manipulation (that might extend or
@@ -85,26 +87,6 @@ class EEH_Array extends EEH_Base
     public static function is_set(array $array, $index, $default)
     {
         return $array[ $index ] ?? $default;
-    }
-
-
-    /**
-     * Exactly like `maybe_unserialize`, but also accounts for a WP bug: http://core.trac.wordpress.org/ticket/26118
-     *
-     * @param mixed $value usually a string, but could be an array or object
-     * @return mixed the UN-serialized data
-     */
-    public static function maybe_unserialize($value)
-    {
-        $data = maybe_unserialize($value);
-        // it's possible that this still has serialized data if it's the session.
-        //  WP has a bug, http://core.trac.wordpress.org/ticket/26118 that doesn't unserialize this automatically.
-        $token = 'C';
-        $data  = is_string($data) ? trim($data) : $data;
-        if (is_string($data) && strlen($data) > 1 && $data[0] == $token && preg_match("/^$token:[0-9]+:/s", $data)) {
-            return unserialize($data);
-        }
-        return $data;
     }
 
 
@@ -351,5 +333,17 @@ class EEH_Array extends EEH_Base
             }
         }
         return $filtered;
+    }
+
+
+    /**
+     * @param mixed $value         usually a string, but could be an array or object
+     * @param bool  $allow_objects When false, no PHP object is created from the data.
+     * @return mixed the UN-serialized data
+     * @deprecated 5.0.64 use SerializedData::maybeUnserialize() instead
+     */
+    public static function maybe_unserialize($value, bool $allow_objects = true)
+    {
+        return SerializedData::maybeUnserialize($value, $allow_objects);
     }
 }

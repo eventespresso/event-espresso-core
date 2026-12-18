@@ -157,7 +157,9 @@ class EspressoLegacyAdmin extends AdminRoute
     {
         add_filter(
             'admin_body_class',
-            function (string $classes): string {
+            function ($classes): string {
+                // Another callback may return null.
+                $classes = (string) $classes;
                 if (! str_contains($classes, 'espresso-admin')) {
                     $classes .= ' espresso-admin';
                 }

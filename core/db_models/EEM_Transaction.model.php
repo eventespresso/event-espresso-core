@@ -3,6 +3,8 @@
 use EventEspresso\core\exceptions\InvalidDataTypeException;
 use EventEspresso\core\exceptions\InvalidInterfaceException;
 use EventEspresso\core\services\loaders\LoaderFactory;
+use EventEspresso\core\services\orm\model_field\normalizers\StripSlashesNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\TrustedSerializedDataNormalizer;
 use EventEspresso\core\services\request\RequestInterface;
 
 /**
@@ -150,6 +152,12 @@ class EEM_Transaction extends EEM_Base
             'Message'        => new EE_Has_Many_Relation(),
         ];
         $this->_model_chain_to_wp_user = 'Registration.Event';
+        $this->_fields['TransactionTable']['TXN_session_data']->addFieldNormalizers(
+            [
+                new StripSlashesNormalizer(),
+                new TrustedSerializedDataNormalizer()
+            ]
+        );
         parent::__construct($timezone);
     }
 

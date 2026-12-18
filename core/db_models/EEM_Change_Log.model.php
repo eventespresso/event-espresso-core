@@ -1,11 +1,16 @@
 <?php
 
+use EventEspresso\core\services\orm\model_field\normalizers\SerializedLogDataNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\StripSlashesNormalizer;
+
 /**
  * EEM_Change_Log
  *
  * @package     Event Espresso
  * @subpackage  core/db_models
  * @author      Mike Nelson
+ * @method static EEM_Change_Log instance(?string $timezone = '')
+ * @method EE_Change_Log get_one_by_ID($id)
  */
 class EEM_Change_Log extends EEM_Base
 {
@@ -120,6 +125,12 @@ class EEM_Change_Log extends EEM_Base
             $this->_cap_restrictions[ $cap_context ][ EE_Restriction_Generator_Base::get_default_restrictions_cap() ]
                 = new EE_Return_None_Where_Conditions();
         }
+        $this->_fields['Log']['LOG_message']->addFieldNormalizers(
+            [
+                new StripSlashesNormalizer(),
+                new SerializedLogDataNormalizer()
+            ]
+        );
         parent::__construct($timezone);
     }
 

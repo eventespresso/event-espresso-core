@@ -73,9 +73,9 @@ class EE_Datetime_Field extends EE_Model_Field_Base
 
 
     /**
-     * This property holds how we want the output returned when getting a datetime string.  It is set for the
-     * set_date_time_output() method.  By default this is empty.  When empty, we are assuming that we want both date
-     * and time returned via getters.
+     * This property holds how we want the output returned when getting a datetime string.
+     * It is set for the set_date_time_output() method. By default, this is empty.
+     * When empty, we are assuming that we want both date and time returned via getters.
      *
      * @var mixed (null|string)
      */
@@ -164,13 +164,16 @@ class EE_Datetime_Field extends EE_Model_Field_Base
     /**
      * this prepares any incoming date data and make sure it's converted to a UTC unix timestamp
      *
-     * @param string|int|null $value value inputted for field on model object
+     * @param string|int|null $value a new value that was provided for the model object field
      *                               could be a string formatted date time or int unix timestamp
      * @return DateTime
      * @throws Exception
      */
     public function prepare_for_set($value)
     {
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
         return $this->_get_date_object($value);
     }
 
@@ -428,6 +431,9 @@ class EE_Datetime_Field extends EE_Model_Field_Base
      */
     public function prepare_for_get($DateTime): string
     {
+        if ($this->hasModelOutputNormalizer()) {
+            return $this->normalizeModelOutput($DateTime);
+        }
         return $this->_prepare_for_display($DateTime);
     }
 
@@ -438,7 +444,7 @@ class EE_Datetime_Field extends EE_Model_Field_Base
      * _pretty_date_format, and _pretty_time_format.  However, it also appends a timezone
      * abbreviation to the date_string.
      *
-     * @param mixed       $DateTime
+     * @param mixed       $DateTime the model object field value to be displayed
      * @param string|null $schema
      * @return string
      * @throws EE_Error
@@ -473,7 +479,7 @@ class EE_Datetime_Field extends EE_Model_Field_Base
                             'EE_Datetime_Field::_prepare_for_display requires a DateTime class to be the value for the $DateTime argument because the %s field is not nullable.',
                             'event_espresso'
                         ),
-                        $this->_nicename
+                        esc_html($this->get_nicename())
                     )
                 );
             }
@@ -484,7 +490,7 @@ class EE_Datetime_Field extends EE_Model_Field_Base
                         'EE_Datetime_Field::_prepare_for_display requires a DateTime class to be the value for the $DateTime argument because the %s field is not nullable.  When WP_DEBUG is false, the value is set to "now" instead of throwing an exception.',
                         'event_espresso'
                     ),
-                    $this->_nicename
+                    esc_html($this->get_nicename())
                 ),
                 __FILE__,
                 __FUNCTION__,
@@ -521,6 +527,9 @@ class EE_Datetime_Field extends EE_Model_Field_Base
      */
     public function prepare_for_use_in_db($datetime_value): ?string
     {
+        if ($this->hasDatabaseInputNormalizer()) {
+            return $this->normalizeDatabaseInput($datetime_value);
+        }
         // we allow an empty value or DateTime object, but nothing else.
         if (! empty($datetime_value) && ! $datetime_value instanceof DateTime) {
             $datetime_value = $this->_get_date_object($datetime_value);
@@ -560,13 +569,16 @@ class EE_Datetime_Field extends EE_Model_Field_Base
      * This prepares the datetime for internal usage as a PHP DateTime object OR null (if nullable is
      * allowed)
      *
-     * @param string $datetime_string mysql timestamp in UTC
+     * @param string $datetime_string mysql timestamp in UTC that was just retrieved from the DB for the model object field
      * @return  bool|DbSafeDateTime|null
      * @throws EE_Error
      * @throws Exception
      */
     public function prepare_for_set_from_db($datetime_string)
     {
+        if ($this->hasDatabaseOutputNormalizer()) {
+            return $this->normalizeDatabaseOutput($datetime_string);
+        }
         // if $datetime_value is empty, and ! $this->_nullable, just use time()
         if (empty($datetime_string) && $this->_nullable) {
             return null;

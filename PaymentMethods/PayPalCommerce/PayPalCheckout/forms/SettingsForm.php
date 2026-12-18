@@ -57,11 +57,11 @@ class SettingsForm extends EE_Payment_Method_Form
         $allowed_type = PayPalExtraMetaManager::getPmOption($pm_instance, Domain::META_KEY_ALLOWED_CHECKOUT_TYPE);
         $is_onboard   = EED_PayPalOnboard::isOnboard($pm_instance);
         if ($is_onboard) {
-            if ($allowed_type === 'ppcp' || $allowed_type === 'all') {
+            if ($allowed_type === Domain::CHECKOUT_TYPE_PPCP || $allowed_type === Domain::CHECKOUT_TYPE_ALL) {
                 $form_parameters = $this->addCheckoutTypeSelect($form_parameters);
             }
             // If the checkout type is currently set to ACDC only, don't add funding options
-            if ($pm_instance->get_extra_meta(Domain::META_KEY_CHECKOUT_TYPE, true) !== 'ppcp') {
+            if ($pm_instance->get_extra_meta(Domain::META_KEY_CHECKOUT_TYPE, true) !== Domain::CHECKOUT_TYPE_PPCP) {
                 $form_parameters = $this->addFundingOptions($form_parameters);
             }
         }
@@ -114,9 +114,9 @@ class SettingsForm extends EE_Payment_Method_Form
         // Section to be displayed if onboard.
         $form_parameters['extra_meta_inputs'][ Domain::META_KEY_CHECKOUT_TYPE ] = new EE_Select_Input(
             [
-                'express_checkout' => esc_html__('Express Checkout', 'event_espresso'),
-                'ppcp'             => esc_html__('Advanced Credit and Debit Card payments', 'event_espresso'),
-                'all'              => esc_html__('Both, ACDC and Express Checkout', 'event_espresso'),
+                Domain::CHECKOUT_TYPE_EXPRESS => esc_html__('Express Checkout', 'event_espresso'),
+                Domain::CHECKOUT_TYPE_PPCP    => esc_html__('Advanced Credit and Debit Card payments', 'event_espresso'),
+                Domain::CHECKOUT_TYPE_ALL     => esc_html__('Both, Express Checkout and ACDC', 'event_espresso'),
             ],
             [
                 'html_name'  => "eep_checkout_type_option_$pm_slug",
@@ -144,21 +144,22 @@ class SettingsForm extends EE_Payment_Method_Form
     public function addFundingOptions(array $form_parameters): array
     {
         $pm_slug = $this->pm_instance->slug();
+        // Drop any outdated funding options (e.g. giropay/sofort) from the saved value.
+        SettingsForm::normalizeFundingOptions($this->pm_instance);
         // Section to be displayed if onboard.
         $form_parameters['extra_meta_inputs'][ Domain::META_KEY_FUNDING_OPTIONS ] = new EE_Checkbox_Multi_Input(
             [
                 'venmo'       => esc_html__('Venmo', 'event_espresso'),
-                'paylater'    => esc_html__('PayLater', 'event_espresso'),
+                'paylater'    => esc_html__('Pay Later', 'event_espresso'),
+                'credit'      => esc_html__('PayPal Credit', 'event_espresso'),
                 'bancontact'  => esc_html__('Bancontact', 'event_espresso'),
                 'blik'        => esc_html__('BLIK', 'event_espresso'),
                 'eps'         => esc_html__('EPS', 'event_espresso'),
-                'giropay'     => esc_html__('giropay', 'event_espresso'),
                 'ideal'       => esc_html__('iDEAL', 'event_espresso'),
                 'mercadopago' => esc_html__('Mercado Pago', 'event_espresso'),
                 'mybank'      => esc_html__('MyBank', 'event_espresso'),
                 'p24'         => esc_html__('Przelewy24', 'event_espresso'),
-                'sepa'        => esc_html__('SEPA-Lastschrift', 'event_espresso'),
-                'sofort'      => esc_html__('Sofort', 'event_espresso'),
+                'sepa'        => esc_html__('SEPA', 'event_espresso'),
             ],
             [
                 'html_name'       => "eep_checkout_funding_options_$pm_slug",
@@ -173,10 +174,33 @@ class SettingsForm extends EE_Payment_Method_Form
 
 
     /**
+     * Rewrites the stored funding options to the currently supported set, once, if it holds outdated values.
+     *
+     * @param EE_Payment_Method $pm_instance
+     * @return void
+     * @throws EE_Error
+     * @throws ReflectionException
+     */
+    public static function normalizeFundingOptions(EE_Payment_Method $pm_instance): void
+    {
+        $stored = $pm_instance->get_extra_meta(Domain::META_KEY_FUNDING_OPTIONS, true, []);
+        if (! is_array($stored)) {
+            return;
+        }
+        $supported = array_values(array_intersect($stored, Domain::FUNDING_OPTIONS));
+        // Rewrite if the stored list actually holds outdated options.
+        if ($supported !== $stored) {
+            PayPalExtraMetaManager::savePmOption($pm_instance, Domain::META_KEY_FUNDING_OPTIONS, $supported);
+        }
+    }
+
+
+    /**
      * Adds a button for clearing the PM metadata.
      *
      * @param EE_Payment_Method $pm_instance
      * @return void
+     * @throws ReflectionException
      */
     public function clearMetadataButton(EE_Payment_Method $pm_instance): void
     {

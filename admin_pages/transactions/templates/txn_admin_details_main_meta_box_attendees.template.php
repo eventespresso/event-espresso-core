@@ -8,7 +8,6 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
 
 ?>
 <div id="admin-primary-mbox-dv" class="admin-primary-mbox-dv">
-    <br />
     <div class="admin-primary-mbox-tbl-wrap">
         <table id="txn-admin-transaction-attendees-table" class="admin-primary-mbox-tbl striped">
             <thead>

@@ -1,0 +1,1 @@
+<?php return array('dependencies' => array('eventespresso-adapters', 'eventespresso-constants', 'eventespresso-dates', 'eventespresso-hooks', 'eventespresso-i18n', 'eventespresso-services', 'eventespresso-types', 'eventespresso-utils', 'ramda', 'react', 'react-dom'), 'version' => 'cbb267ce63e5fff3799b7abb3005ef88');

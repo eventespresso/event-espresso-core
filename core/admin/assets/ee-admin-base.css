@@ -3,7 +3,9 @@
 */
 :root {
     --ee-base-ui-scale: .9rem;
-}
+     /* Enables height: 0 to height: auto transitions across the page */
+     interpolate-size: allow-keywords;
+ }
 
 .espresso-admin-font-size-tiny {
     --ee-base-ui-scale: .6rem;
@@ -172,10 +174,10 @@
     --ee-color-off-white: hsl(207, 0%, 90%);
     --ee-color-white-cloud: hsl(207, 5%, 87.5%);
     --ee-color-grey-cloud: hsl(207, 5%, 75%);
-    --ee-status-color-pink: hsl(340, 100%, 75%);
-    --ee-status-color-hot-pink: hsl(342, 79%, 68%);
-    --ee-status-color-red: hsl(350, 95%, 65%);
-    --ee-status-color-dark-red: hsl(350, 95%, 45%);
+    --ee-status-color-pink: hsl(340, 79%, 80%);
+    --ee-status-color-hot-pink: hsl(342, 100%, 72.5%);
+    --ee-status-color-red: hsl(350, 90%, 60%);
+    --ee-status-color-dark-red: hsl(350, 75%, 45%);
     --ee-status-color-orange: hsl(20, 100%, 65%);
     --ee-status-color-orange-high-contrast: hsl(20, 100%, 40%);
     --ee-status-color-gold: hsl(40, 100%, 55%);
@@ -191,13 +193,15 @@
     --ee-status-color-light-green: hsl(145, 40%, 50%);
     --ee-status-color-blue-green: hsl(176, 100%, 35%);
     --ee-status-color-blue: hsl(203, 65%, 55%);
-    --ee-status-color-blue-grey: hsl(203, 45%, 75%);
     --ee-status-color-dark-blue: hsl(210, 100%, 30%);
     --ee-status-color-blue-high-contrast: hsl(203, 75%, 40%);
     --ee-status-color-blue-low-contrast: hsl(203, 85%, 65%);
     --ee-status-color-light-blue: hsl(203, 95%, 75%);
     --ee-status-color-pale-blue: hsl(203, 60%, 95%);
-    --ee-status-color-pale-blue-grey: hsl(203 37.5% 97.5%);
+    --ee-status-color-blue-grey: hsl(203, 35%, 65%);
+    --ee-status-color-dark-blue-grey: hsl(203, 25%, 55%);
+    --ee-status-color-light-blue-grey: hsl(203, 45%, 87.5%);
+    --ee-status-color-pale-blue-grey: hsl(203 55% 97.5%);
     --ee-status-color-violet: hsl(239, 40%, 65%);
     --ee-status-color-purple: hsl(279, 40%, 55%);
     --ee-status-color-light-purple: hsl(279, 40%, 75%);
@@ -210,15 +214,22 @@
 
     --ee-feature-highlight-2024: hsl(187, 80%, 60%);
     --ee-feature-highlight-2024-bg: hsl(187, 80%, 95%);
+    --ee-feature-highlight-2024-desat-dark: hsl(187, 10%, 35%);
+    --ee-feature-highlight-2024-desat-lite: hsl(187, 40%, 92.5%);
     --ee-feature-highlight-2024-font: var(--ee-status-color-dark-grey);
 
-    /* FONT COLORS */
+    --ee-feature-highlight-2027: hsl(182, 46%, 67%);
+    --ee-feature-highlight-2027-bg: hsl(from var(--ee-feature-highlight-2027) h s max(calc(100 - l/10), 95));
+    --ee-feature-highlight-2027-saturated: hsl(from var(--ee-feature-highlight-2027) h max(calc(100 - s/2), 65) min(calc(100 - l/2), 40));
+    --ee-feature-highlight-2027-desat-dark: hsl(from var(--ee-feature-highlight-2027) h calc(s/10) calc(l/3));
+    --ee-feature-highlight-2027-desat-lite: hsl(from var(--ee-feature-highlight-2027) h calc(s*.4) calc(100 - l/20));
+    --ee-feature-highlight-2027-font: var(--ee-status-color-dark-grey);
 
+    /* FONT COLORS */
     --ee-font-color-hue: 207;
     --ee-font-color-sat: 5;
     --ee-font-color-lit: 30;
     --ee-font-color-alpha: 1;
-
 
     --ee-font-color: hsla(207, 5%, 30%, 1);
     --ee-font-color-light: hsla(207, 5%, 45%, 1);
@@ -240,7 +251,6 @@
 
 
     /* PRIMARY ALT  */
-
     --ee-btn-primary-alt-hue: 140;
     --ee-btn-primary-alt-sat: 70;
     --ee-btn-primary-alt-lit: 35;
@@ -265,7 +275,6 @@
     --ee-btn-secondary-focus: hsla(203, 2%, 50%, 1);
 
     /* CAUTION */
-
     --ee-btn-caution-hue: 340;
     --ee-btn-caution-sat: 80;
     --ee-btn-caution-lit: 50;
@@ -277,7 +286,6 @@
     --ee-btn-caution-focus: hsla(340, 55%, 35%, 1);
 
     /* ACCENT */
-
     --ee-btn-accent-hue: 140;
     --ee-btn-accent-sat: 70;
     --ee-btn-accent-lit: 35;
@@ -286,7 +294,6 @@
     --ee-btn-accent: hsl(187, 57%, 53%, 1);
     --ee-btn-accent-hover: hsla(187, 77%, 58%, 1);
     --ee-btn-accent-focus: hsla(187, 57%, 38%, 1);
-
 
 
     --ee-admin-bg-color: var(--ee-color-white);
@@ -303,7 +310,14 @@
     --ee-border-color: hsla(var(--ee-btn-secondary-hue), 2%, 70%, 1);
     --ee-border-color-disabled: hsla(var(--ee-btn-secondary-hue), 2%, 85%, 1);
     --ee-border-color-table-row: hsla(var(--ee-btn-secondary-hue), 0%, 90%, 1);
+
+    --ee-border-width-modifier: .75;
+    --ee-border-width-thin: calc(.0625rem * var(--ee-border-width-modifier));
+    --ee-border-width: calc(.125rem * var(--ee-border-width-modifier));
+    --ee-border-width-thick: calc(.1875rem * var(--ee-border-width-modifier));
+
     --ee-table-row-stripe-bg: var(--ee-color-may-as-well-be-white);
+    --footnote-bg: hsl(from var(--ee-status-color-light-blue) h s l / 25%);
 
     --ee-attention-bg-color: hsl(51, 68%, 76%);
     --ee-attention-color: hsla(46, 24%, 9%, .85);
@@ -315,21 +329,31 @@
     --ee-tab-border-hover: hsl(203, 40%, 65%);
     --ee-tab-border-active: hsl(203, 70%, 55%);
 
-
     --ee-admin-sidebar-width: 100%;
-}
+    --ee-admin-container-padding-block: clamp(var(--ee-size-tiny), var(--ee-size-smaller), var(--ee-size-small));
+    --ee-admin-container-padding-inline: clamp(var(--ee-size-smaller), var(--ee-size-small), var(--ee-size-default));
+    --ee-admin-form-table-padding-block: var(--ee-padding-smaller);
+    --ee-admin-form-table-padding-inline: var(--ee-padding-default);
 
-@media screen and (width > 1280px) {
-    .wp-admin {
+    @media screen and (width > 1280px) {
         --ee-admin-sidebar-width: 320px;
+        --ee-admin-container-padding-block: clamp(var(--ee-size-smaller), var(--ee-size-small), var(--ee-size-default));
+        --ee-admin-container-padding-inline: clamp(var(--ee-size-small), var(--ee-size-default), var(--ee-size-big));
+        --ee-admin-form-table-padding-block: var(--ee-size-small);
+        --ee-admin-form-table-padding-inline: var(--ee-padding-big);
     }
+
+    @media screen and (min-width: 1920px) {
+        --ee-admin-sidebar-width: 480px;
+        --ee-admin-container-padding-block: clamp(var(--ee-size-small), var(--ee-size-default), var(--ee-size-big));
+        --ee-admin-container-padding-inline: clamp(var(--ee-size-default), var(--ee-size-big), var(--ee-size-bigger));
+        --ee-admin-form-table-padding-block: var(--ee-size-default);
+        --ee-admin-form-table-padding-inline: var(--ee-padding-bigger);
+    }
+
+    --ee-padding-inline-offset: calc(var(--ee-admin-container-padding-inline) / 4);
 }
 
-@media screen and (min-width: 1920px) {
-    .wp-admin {
-        --ee-admin-sidebar-width: 480px;
-    }
-}
 
 
 .tiny-text {
@@ -1092,4 +1116,3 @@
         }
     }
 }
-

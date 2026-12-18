@@ -7,12 +7,12 @@ use EE_Config;
 use EE_Country;
 use EE_Form_Section_Base;
 use EE_Select_Input;
-use EED_PayPalCommerce;
 use EEM_Country;
 use EE_Form_Section_HTML;
 use EE_Payment_Method;
 use EE_PMT_Base;
 use EEH_HTML;
+use EventEspresso\PaymentMethods\PayPalCommerce\api\PayPalApiFactory;
 use EventEspresso\PaymentMethods\PayPalCommerce\domain\Domain;
 use EventEspresso\PaymentMethods\PayPalCommerce\tools\extra_meta\PayPalExtraMetaManager;
 use Exception;
@@ -222,7 +222,7 @@ class OnboardingFormHtml
     public function getSellerIdSection(): string
     {
         try {
-            $is_third_party = EED_PayPalCommerce::isThirdParty($this->pm_instance);
+            $is_third_party = PayPalApiFactory::isThirdParty($this->pm_instance);
             $meta_key       = $is_third_party ? Domain::META_KEY_SELLER_MERCHANT_ID : Domain::META_KEY_PAYER_ID;
             $payer_id       = PayPalExtraMetaManager::getPmOption($this->pm_instance, $meta_key) ?: '--';
         } catch (Exception $e) {
@@ -355,7 +355,7 @@ class OnboardingFormHtml
             '',
             '',
             '',
-            'for="' . 'eep_ppc_checkout_type_' . $this->pm_slug . '-express_checkout"'
+            'for="' . 'eep_ppc_checkout_type_' . $this->pm_slug . '-' . Domain::CHECKOUT_TYPE_EXPRESS . '"'
         );
         $ppcp_lbl = EEH_HTML::label(
             esc_html__('Accept credit and debit card payments with PayPal ', 'event_espresso')
@@ -368,12 +368,12 @@ class OnboardingFormHtml
             '',
             '',
             '',
-            'for="' . 'eep_ppc_checkout_type_' . $this->pm_slug . '-ppcp"'
+            'for="' . 'eep_ppc_checkout_type_' . $this->pm_slug . '-' . Domain::CHECKOUT_TYPE_PPCP . '"'
         );
         $checkbox = new EE_Checkbox_Multi_Input(
             [
-                'express_checkout' => $express_checkout_lbl,
-                'ppcp'             => $ppcp_lbl,
+                Domain::CHECKOUT_TYPE_EXPRESS => $express_checkout_lbl,
+                Domain::CHECKOUT_TYPE_PPCP    => $ppcp_lbl,
             ],
             [
                 'html_id'         => 'eep_ppc_checkout_type_' . $this->pm_slug,
@@ -385,7 +385,7 @@ class OnboardingFormHtml
                     'Select a product you\'d like to allow at checkout.',
                     'event_espresso'
                 ),
-                'default'         => ['express_checkout', 'ppcp']
+                'default'         => [Domain::CHECKOUT_TYPE_EXPRESS, Domain::CHECKOUT_TYPE_PPCP]
             ]
         );
         try {

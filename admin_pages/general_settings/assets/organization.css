@@ -1,190 +1,302 @@
-#country-settings-dv {
-    align-items: flex-start;
-    flex-direction: column;
-    justify-content: flex-start;
-}
+.espresso-admin.wp-core-ui {
 
-#country-details-settings-dv, #country-states-settings-dv {
-    width: 100%;
-}
+    #update_country_settings_event_form {
 
-#country-settings-dv tr {
-    display: flex;
-    flex-direction: row;
-}
+        .ee-admin-settings-hdr {
+            align-items: center;
+            display: flex;
+            padding-block: 0;
+        }
 
-.espresso-admin #country-settings-dv table > tbody > tr > th,
-.espresso-admin #country-settings-dv table > tbody > tr > td {
-    padding-block: .25rem;
-}
+        #country-admin-settings-tbl tbody tr {
+            @media all and (width < 767px) {
+                padding: 0;
+            }
+        }
 
-.espresso-admin #country-details-dv .ee-admin-two-column-layout > tbody > tr > th {
-    min-width: max(8rem, 25%);
-    max-width: max(16rem, 25%);
-}
+        #country-settings-dv {
+            align-items: flex-start;
+            flex-direction: column;
+            justify-content: flex-start;
 
-.espresso-admin #country-details-dv .ee-admin-two-column-layout > tbody > tr > td {
-    min-width: max(16rem, 50%);
-    max-width: max(48rem, 50%);
-}
+            @media all and (min-width: 1920px) {
+                align-items: flex-start;
+                flex-direction: row;
+            }
 
-#country-settings-dv .espresso-radio-btn-options-ul {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    min-width: 360px;
-}
+            .ee-admin-settings-hdr {
+                padding-inline-start: var(--ee-padding-default);
+            }
 
-#country-settings-dv .espresso-radio-btn-options-ul .nano-lbl {
-    display: unset;
-    margin-inline-end: 2rem;
-}
+            tr {
+                flex-direction: column;
 
+                @media all and (width > 782px) {
+                    display: flex;
+                    flex-direction: row;
+                }
+            }
 
-#country-details-dv table th {
-    padding-block-end: 0;
-}
-#country-details-dv table td {
-    padding-block-start: 0;
-}
+            .espresso-radio-btn-options-ul {
+                align-items: center;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-start;
+                margin-block-start: var(--ee-padding-nano);
+                min-width: 360px;
+                padding-block: .25rem;
 
+                li {
+                    margin-block-start: var(--ee-margin-tiny);
+                    margin-block-end: var(--ee-margin-small);
+                }
 
-#country-states-dv td input[type="text"] {
-    margin-inline: 0;
-    min-width: clamp(4rem, 8%, 8rem);
-    width: 100%;
-}
-#country-states-dv td.delete-state-td {
-    text-align: end;
-    padding-block-end: 2rem;
-}
+                @media all and (min-width: 782px) {
+                    min-width: 400px;
 
+                    li {
+                        margin-block: var(--ee-padding-inline-offset);
+                    }
+                }
 
-@media all and (max-width: 782px) {
+                .nano-lbl {
+                    display: unset;
+                    margin-inline-end: 2rem;
+                }
+            }
 
-    #country-settings-dv tr {
-        flex-direction: column;
-        width: calc(100% - 3rem);
+            #country-details-settings-dv,
+            #country-states-settings-dv {
+                width: 100%;
+
+                table tr {
+                    padding-block: calc(var(--ee-admin-form-table-padding-block) * 1.5);
+
+                    th,
+                    td {
+                        max-width: unset;
+                        min-width: unset;
+                        width: 100%;
+                    }
+
+                    &:has(.ee-admin-button-row) {
+                        padding-block-end: var(--ee-padding-huge);
+
+                        th {
+                            height: 0;
+                            margin: 0;
+                            min-height: 0;
+                            padding: 0;
+                        }
+
+                        td.ee-admin-button-row {
+                            flex-direction: row;
+                            max-width: unset;
+                            min-width: unset;
+                            width: 100%;
+                        }
+                    }
+                }
+
+                @media all and (min-width: 782px) {
+                    padding: 1rem;
+
+                    table tr {
+                        padding-block: calc(var(--ee-admin-form-table-padding-block) / 2);
+                        padding-inline: calc(var(--ee-admin-form-table-padding-inline) / 2);
+                    }
+                }
+
+                @media all and (min-width: 1920px) {
+                    width: 45%;
+                }
+            }
+
+            #country-states-settings-dv {
+                @media all and (max-width: 782px) {
+                    /* column headers are hidden, so show the labels */
+                    .espresso-form-input-lbl.screen-reader-text {
+                        align-items: center;
+                        clip-path: none;
+                        display: flex;
+                        flex-direction: row;
+                        flex-wrap: wrap;
+                        font-size: var(--ee-font-size-default);
+                        font-weight: 600;
+                        height: auto;
+                        justify-content: flex-start;
+                        margin-block-end: 0;
+                        margin-block-start: var(--ee-margin-pico);
+                        margin-inline: var(--ee-padding-nano);
+                        margin: 0;
+                        overflow: visible;
+                        position: static;
+                        width: auto;
+                    }
+                }
+            }
+
+            #country-details-dv {
+                .ee-admin-two-column-layout > tbody > tr {
+
+                    > th {
+                        padding-block-end: 0;
+
+                        @media all and (width > 782px) {
+                            min-width: max(8rem, 25%);
+                            max-width: max(16rem, 25%);
+                        }
+                    }
+
+                    > td {
+                        padding-block-start: 0;
+
+                        @media all and (width > 782px) {
+                            min-width: max(16rem, 50%);
+                            max-width: max(48rem, 50%);
+                        }
+
+                        .espresso-radio-btn-options-ul.CNT_cur_thsnds li {
+                            width: 33%;
+                            min-width: min(162px, 100%);
+                            max-width: 321px;
+
+                            &:nth-child(3) input.CNT_cur_thsnds {
+                                margin-inline-end: var(--ee-padding-small);
+                            }
+                        }
+                    }
+                }
+            }
+
+            #country-states-dv {
+                td {
+                    /*padding-block: var(--ee-padding-small);*/
+
+                    input[type="text"] {
+                        margin-inline: 0;
+                        min-width: clamp(4rem, 8%, 8rem);
+                        width: 100%;
+                    }
+
+                    &.delete-state-td {
+                        text-align: end;
+                    }
+                }
+
+                @media all and (max-width: 782px) {
+                    table {
+                        thead {
+                            display: none;
+                        }
+
+                        tbody tr {
+
+                            td.general-settings-country-state-input-td:nth-child(3) {
+                                padding-block-end: 0;
+                            }
+
+                            td.delete-state-td {
+                                padding-block-start: 0;
+                                padding-block-end: .5rem;
+                                text-align: start;
+
+                                a.button.delete-state-lnk {
+                                    margin-block-end: .5rem;
+                                    margin-block-start: -.5rem;
+                                    margin-inline-end: .5rem;
+                                    margin-inline-start: auto;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                @media all and (min-width: 782px) {
+                    thead, tbody {
+                        th:nth-child(1),
+                        td:nth-child(1) {
+                            min-width: unset;
+                            width: 6rem;
+                        }
+
+                        th:nth-child(2),
+                        td:nth-child(2) {
+                            min-width: clamp(16rem, calc(50% - 0.5rem), 32rem);
+                        }
+
+                        th:nth-child(3),
+                        td:nth-child(3) {
+                            padding-inline-start: 1rem !important;
+                            width: 13rem;
+                        }
+
+                        th[colspan="2"],
+                        td[colspan="2"],
+                        th[colspan="4"],
+                        td[colspan="4"] {
+                            max-width: unset;
+                            min-width: unset;
+                            width: 100%;
+                        }
+                    }
+
+                    .STA_active-ul {
+                        width: 13rem;
+                    }
+
+                    tbody tr.country-state-columns td:nth-child(4) {
+                        width: 50px;
+                    }
+                }
+
+                @media all and (min-width: 1920px) {
+
+                    thead {
+                        display: table-header-group;
+                    }
+
+                    tbody tr.country-state-columns td:nth-child(2) input {
+                        min-width: clamp(8rem, calc(50% - 0.5rem), 12rem);
+                        max-width: clamp(16rem, calc(100% - 0.5rem), 24rem);
+                    }
+                }
+            }
+
+            #add-new-state-dv {
+                .add-new-state-tbl {
+                    tr {
+                        width: 100%;
+
+                        td:first-child {
+                            @media all and (min-width: 782px) {
+                                width: 6rem;
+                            }
+                        }
+
+                        #add-new-state-btn {
+                            margin-block-start: 1.75rem;
+                        }
+                    }
+                }
+            }
+
+        }
     }
 
-    .espresso-admin #country-states-dv tr {
-        padding-block-end: 2rem;
-    }
-    .espresso-admin #country-states-dv td:last-child {
-        border-block-end: 2px solid var(--ee-border-color-table-row);
-        padding-block-end: 2.5rem !important;
+    #site_license_key {
+        margin-right: .5rem;
+        max-width: calc(100% - 4rem) !important;
+
+        + .dashicons.dashicons-admin-network {
+            font-size: var(--ee-font-size-4xl);
+            height: var(--ee-font-size-4xl);
+            margin: 0.5rem 0.25rem 0;
+            width: var(--ee-font-size-4xl);
+        }
     }
 
-    #country-settings-dv th:first-child,
-    #country-settings-dv td:first-child {
-        padding-block-start: 1.5rem;
+    input.ee_media_url {
+        max-width: calc(100% - var(--ee-font-size-7xl)) !important;
     }
-
-    #country-states-dv thead {
-        display: none;
-    }
-    #country-states-dv th:first-child,
-    #country-states-dv td:first-child {
-        padding-block-start: 3rem;
-    }
-    #country-states-dv th:last-child,
-    #country-states-dv td:last-child {
-        padding-block-end: 1.5rem;
-    }
-    #country-states-dv table > tbody > tr > td.delete-state-td {
-        text-align: start;
-    }
-
-}
-
-
-@media all and (min-width: 782px) {
-    #country-details-settings-dv,
-    #country-states-settings-dv {
-        padding: 1rem;
-    }
-    #country-states-settings-dv .espresso-form-input-lbl {
-        border: 0;
-        clip: rect(1px, 1px, 1px, 1px);
-        -webkit-clip-path: inset(50%);
-        clip-path: inset(50%);
-        height: 1px;
-        margin: -1px;
-        overflow: hidden;
-        padding: 0;
-        position: absolute;
-        width: 1px;
-        word-wrap: normal !important;
-    }
-
-
-    .add-new-state-tbl td:first-child,
-    #country-states-dv thead th:nth-child(1),
-    #country-states-dv tbody td:nth-child(1) {
-    /* #country-states-dv tbody tr.country-state-columns td:nth-child(1) { */
-        width: 6rem;
-    }
-    #country-states-dv thead th:nth-child(2),
-    #country-states-dv tbody td:nth-child(2) {
-        min-width: clamp(16rem, calc(50% - 0.5rem), 32rem);
-    }
-    #country-states-dv thead th:nth-child(3),
-    #country-states-dv tbody td:nth-child(3) {
-        padding-inline-start: 1rem !important;
-        width: 13rem;
-    }
-
-    #country-states-dv .STA_active-ul {
-        width: 13rem;
-    }
-
-    #country-states-dv tbody tr.country-state-columns td:nth-child(4) {
-        width: 50px;
-    }
-    #country-settings-dv .espresso-radio-btn-options-ul {
-        min-width: 400px;
-    }
-}
-
-@media all and (min-width: 1920px) {
-    #country-settings-dv {
-        align-items: flex-start;
-        flex-direction: row;
-        /* justify-content: space-between; */
-    }
-
-    #country-details-settings-dv,
-    #country-states-settings-dv {
-        width: 45%;
-    }
-
-    #country-states-dv thead {
-        display: table-header-group;
-    }
-
-    /* #country-states-dv thead th:nth-child(2), */
-    /* #country-states-dv tbody td:nth-child(2) { */
-    /*     min-width: clamp(8rem, calc(50% - 0.5rem), 12rem); */
-    /* } */
-
-    #country-states-dv tbody tr.country-state-columns td:nth-child(2) input {
-        min-width: clamp(8rem, calc(50% - 0.5rem), 12rem);
-        max-width: clamp(16rem, calc(100% - 0.5rem), 24rem);
-    }
-}
-
-
-#site_license_key {
-    margin-right: .5rem;
-    max-width: calc(100% - 4rem) !important;
-}
-#site_license_key + .dashicons.dashicons-admin-network {
-    font-size: var(--ee-font-size-4xl);
-    height: var(--ee-font-size-4xl);
-    margin: 0.5rem 0.25rem 0;
-    width: var(--ee-font-size-4xl);
-}
-.espresso-admin input.ee_media_url {
-    max-width: calc(100% - var(--ee-font-size-7xl)) !important;
 }

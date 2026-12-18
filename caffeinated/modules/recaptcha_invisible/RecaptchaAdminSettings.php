@@ -79,21 +79,20 @@ class RecaptchaAdminSettings
                         'main_settings_hdr'       => new EE_Form_Section_HTML(
                             EEH_HTML::h2(
                                 esc_html__('reCAPTCHA Anti-spam Settings', 'event_espresso')
-                                . EEH_Template::get_help_tab_link('recaptcha_info')
+                                . EEH_Template::get_help_tab_link('recaptcha_info'),
+                                '',
+                                'ee-admin-settings-hdr'
                             )
                         ),
                         'main_settings'           => $this->mainSettings(),
                         'appearance_settings_hdr' => new EE_Form_Section_HTML(
-                            EEH_HTML::h2(esc_html__('reCAPTCHA Appearance', 'event_espresso'))
-                        ),
-                        'appearance_settings'     => $this->appearanceSettings(),
-                        'required_fields_note'    => new EE_Form_Section_HTML(
-                            EEH_HTML::p(
-                                esc_html__('All fields marked with a * are required fields', 'event_espresso'),
+                            EEH_HTML::h2(
+                                esc_html__('reCAPTCHA Appearance', 'event_espresso'),
                                 '',
-                                'grey-text'
+                                'ee-admin-settings-hdr'
                             )
                         ),
+                        'appearance_settings'     => $this->appearanceSettings(),
                     )
                 ),
             )

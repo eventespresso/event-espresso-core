@@ -924,6 +924,20 @@ class EE_Dependency_Map
                 'EventEspresso\core\domain\values\gateways\GracePeriod'    => EE_Dependency_Map::load_from_cache,
                 'EventEspresso\core\domain\services\licensing\LicenseData' => EE_Dependency_Map::load_from_cache,
             ],
+            'EventEspresso\core\services\payments\PaymentPostProcessor' => [
+                'EventEspresso\core\services\payments\PaymentProcessor' => EE_Dependency_Map::load_from_cache,
+                'EE_Transaction_Payments'                               => EE_Dependency_Map::load_from_cache,
+                'EEM_Payment'                                           => EE_Dependency_Map::load_from_cache,
+            ],
+            'EventEspresso\core\services\payments\PaymentClaim' => [
+                'EEM_Payment'                                               => EE_Dependency_Map::load_from_cache,
+                'EventEspresso\core\services\database\NamedLock'            => EE_Dependency_Map::load_from_cache,
+                'EventEspresso\core\services\payments\PaymentPostProcessor' => EE_Dependency_Map::load_from_cache,
+            ],
+            'EventEspresso\core\services\payments\notifications\PaymentNotificationDispatcher' => [
+                'EEM_Payment_Method'                                        => EE_Dependency_Map::load_from_cache,
+                'EventEspresso\core\services\payments\PaymentPostProcessor' => EE_Dependency_Map::load_from_cache,
+            ],
             'EventEspresso\core\domain\services\licensing\LicenseData'  => [
                 'EventEspresso\core\domain\Domain' => EE_Dependency_Map::load_from_cache,
             ],

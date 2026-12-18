@@ -17,21 +17,21 @@ class EE_Password_Field extends EE_Text_Field_Base
      * EE_Password_Field constructor.
      *
      * @param       $table_column
-     * @param       $nicename
+     * @param       $nice_name
      * @param       $nullable
      * @param null  $default_value
      * @param array $protected_fields
      */
     public function __construct(
         $table_column,
-        $nicename,
+        $nice_name,
         $nullable,
         $default_value = null,
         array $protected_fields =
         []
     ) {
         $this->protected_fields = $protected_fields;
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
     }
 
 
@@ -48,7 +48,7 @@ class EE_Password_Field extends EE_Text_Field_Base
 
 
     /**
-     * Returns whether or not the specified field is protected by this model
+     * Returns whether the specified field is protected by this model
      *
      * @param $field_name
      * @return bool

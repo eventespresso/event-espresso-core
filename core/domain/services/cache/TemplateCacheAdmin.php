@@ -68,7 +68,7 @@ class TemplateCacheAdmin
             [
                 'name'            => 'template_cache_settings_form',
                 'html_id'         => 'template_cache_settings_form',
-                'html_class'      => 'ee-feature-highlight-2024',
+                'html_class'      => 'ee-feature-highlight ee-feature-highlight-2024',
                 'layout_strategy' => new EE_Div_Per_Section_Layout(),
                 'subsections'     => [
                     'template_cache_settings_hdr' => new EE_Form_Section_HTML(
@@ -78,7 +78,7 @@ class TemplateCacheAdmin
                         EEH_HTML::span(
                             sprintf(esc_html__('%1$s NEW', 'event_espresso'), '✨'),
                             '',
-                            'ee-feature-highlight-2024-notice'
+                            'ee-feature-highlight--notice'
                         )
                     ),
                     'template_cache_settings'     => new EE_Form_Section_Proper(

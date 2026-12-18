@@ -157,8 +157,8 @@ class EED_Ticket_Selector_Caff extends EED_Ticket_Selector
                                     'Whether to display a a checkbox in the ticket selector when the max qty for a ticket is set to 1, meaning only one of that ticket can be purchased at a time. Defaults to off.',
                                     'event_espresso'
                                 ),
-                                'layout_container_class' => 'ee-feature-highlight-2024',
-                                'extra_container_html' => '<span class="ee-feature-highlight-2024-notice">✨ ' . esc_html__('NEW','event_espresso') . '</span>',
+                                'layout_container_class' => 'ee-feature-highlight ee-feature-highlight-2024',
+                                'extra_container_html' => '<span class="ee-feature-highlight--notice">✨ ' . esc_html__('NEW','event_espresso') . '</span>',
                             ],
                             [
                                 EE_Switch_Input::OPTION_OFF => esc_html__(
@@ -182,8 +182,8 @@ class EED_Ticket_Selector_Caff extends EED_Ticket_Selector
                                     'Whether to use new form styles for the ticket selector inputs and submit button. Defaults to off.',
                                     'event_espresso'
                                 ),
-                                'layout_container_class' => 'ee-feature-highlight-2024',
-                                'extra_container_html' => '<span class="ee-feature-highlight-2024-notice">✨ ' . esc_html__('NEW','event_espresso') . '</span>',
+                                'layout_container_class' => 'ee-feature-highlight ee-feature-highlight-2024',
+                                'extra_container_html' => '<span class="ee-feature-highlight--notice">✨ ' . esc_html__('NEW','event_espresso') . '</span>',
                             ],
                             [
                                 EE_Switch_Input::OPTION_OFF => esc_html__(
@@ -210,8 +210,8 @@ class EED_Ticket_Selector_Caff extends EED_Ticket_Selector
                                 'html_name'       => 'accent_color',
                                 'html_class'      => 'ee-input-width--tiny',
                                 'default'         => $EE_Ticket_Selector_Config->accentColorAsHex(),
-                                'layout_container_class' => 'ee-feature-highlight-2024',
-                                'extra_container_html' => '<span class="ee-feature-highlight-2024-notice">✨ ' . esc_html__('NEW','event_espresso') . '</span>',
+                                'layout_container_class' => 'ee-feature-highlight ee-feature-highlight-2024',
+                                'extra_container_html' => '<span class="ee-feature-highlight--notice">✨ ' . esc_html__('NEW','event_espresso') . '</span>',
                             ],
                             'color'
                         ),

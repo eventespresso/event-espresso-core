@@ -1,4 +1,4 @@
-<h3 class="service-settings-heading"><?php esc_html_e('Add-ons', 'event_espresso') ?></h3>
+<h2 class="ee-admin-settings-hdr service-settings-heading"><?php esc_html_e('Add-ons', 'event_espresso') ?></h2>
 
 <div class="ee-card-grid ee-card-grid-3-cols">
     <div class="ee-card ee-add-on-card">
@@ -483,9 +483,9 @@
     </div>
 </div>
 
-<h3 class="service-settings-heading"><?php esc_html_e('Support Items', 'event_espresso'); ?></h3>
+<h2 class="ee-admin-settings-hdr service-settings-heading"><?php esc_html_e('Support Items', 'event_espresso'); ?></h2>
 <div class='ee-card ee-add-on-card  ee-add-on-card-big'>
-    <h3><?php esc_html_e('Priority Support Token', 'event_espresso'); ?></h3>
+    <h2 class="ee-admin-settings-hdr"><?php esc_html_e('Priority Support Token', 'event_espresso'); ?></h2>
     <p class="ee-attention">
         <?php esc_html_e(
             'Have an emergency or need help with a time-sensitive issue? Purchase a support token and we\'ll help  you get back on track .',

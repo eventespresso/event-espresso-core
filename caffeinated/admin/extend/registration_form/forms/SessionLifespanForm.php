@@ -62,8 +62,8 @@ class SessionLifespanForm extends EE_Form_Section_Proper
                                 'Whether to display a countdown timer to the user showing how much time they have left to complete the registration form. Defaults to off.',
                                 'event_espresso'
                             ),
-                            'layout_container_class' => 'ee-feature-highlight-2024',
-                            'extra_container_html' => '<span class="ee-feature-highlight-2024-notice">✨ ' . esc_html__('NEW', 'event_espresso') . '</span>',
+                            'layout_container_class' => 'ee-feature-highlight ee-feature-highlight-2024',
+                            'extra_container_html' => '<span class="ee-feature-highlight--notice">✨ ' . esc_html__('NEW', 'event_espresso') . '</span>',
                         ],
                         [
                             EE_Switch_Input::OPTION_OFF => esc_html__(

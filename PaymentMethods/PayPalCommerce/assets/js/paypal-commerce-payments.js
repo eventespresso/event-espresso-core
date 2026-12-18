@@ -4,7 +4,7 @@ const paypal_payment_methods = {};
  * @namespace paypal
  * @type {{
  *  Buttons: function,
- *  HostedFields: Object,
+ *  CardFields: function,
  * }}
  */
 
@@ -19,31 +19,33 @@ jQuery(document).ready(function ($) {
     /**
      * @namespace eeaPPCommerceParameters
      * @type {{
-     * 	pm_versions: array,
-     * 	payment_currency: string,
-     * 	checkout_type: string,
-     * 	currency_sign: string,
-     * 	pp_order_nonce: string,
-     * 	txn_id: int,
-     * 	org_country: string,
-     * 	decimal_places: int,
-     * 	site_name: string,
-     * 	active_states: array,
-     * 	no_spco_error: string,
-     * 	no_pm_error: string,
-     * 	browser_not_supported: string,
-     * 	get_token_error: string,
-     * 	form_validation_notice: string,
-     * 	no_verification_token: string,
-     * 	error_response: string,
-     * 	payment_error: string,
-     * 	no_order_id: string,
-     * 	general_pp_error: string,
-     * 	hf_render_error: string,
-     * 	pm_capture_error: string,
-     * 	not_acdc_eligible: string,
-     * 	contact_support_msg: string,
-     * 	processor_response: string,
+     *    pm_versions: array,
+     *    payment_currency: string,
+     *    checkout_type: string,
+     *    currency_sign: string,
+     *    pp_order_nonce: string,
+     *    currency: string,
+     *    txn_id: int,
+     *    org_country: string,
+     *    decimal_places: int,
+     *    site_name: string,
+     *    active_states: array,
+     *    no_spco_error: string,
+     *    no_pm_error: string,
+     *    browser_not_supported: string,
+     *    get_token_error: string,
+     *    form_validation_notice: string,
+     *    no_verification_token: string,
+     *    error_response: string,
+     *    payment_error: string,
+     *    no_order_id: string,
+     *    general_pp_error: string,
+     *    pp_canceled_msg: string,
+     *    cf_render_error: string,
+     *    pm_capture_error: string,
+     *    not_acdc_eligible: string,
+     *    contact_support_msg: string,
+     *    processor_response: string,
      * }}
      */
     function EeaPayPalCheckout(pm_slug) {
@@ -56,7 +58,7 @@ jQuery(document).ready(function ($) {
          * Initial setup.
          * @function
          */
-        this.initialize = function () {
+        this.initialize = async function () {
             this.initializeObjects();
             // Ensure that the SPCO has loaded.
             if (typeof this.spco == null) {
@@ -76,15 +78,7 @@ jQuery(document).ready(function ($) {
             }
             // PayPal components will require re-setup even if PM already initialized.
             if (this.initialized) {
-                // PayPal buttons or Hosted Fields ?
-                if (eeaPPCommerceParameters.checkout_type
-                    && eeaPPCommerceParameters.checkout_type !== 'express_checkout'
-                ) {
-                    this.setupHostedFields();
-                }
-                if (eeaPPCommerceParameters.checkout_type !== 'ppcp') {
-                    this.setupPayPalButtons();
-                }
+                this.initiatePayPalSetup();
                 this.disableSubmitButtons();
                 return true;
             }
@@ -92,7 +86,7 @@ jQuery(document).ready(function ($) {
             this.disableSubmitButtons();
             this.getTransactionData();
             this.initialized = true;
-        }
+        };
 
 
         /**
@@ -103,24 +97,27 @@ jQuery(document).ready(function ($) {
         this.initializeObjects = function () {
             this.pp_order_id = this.pp_order_status = this.thrown_messages = '';
             this.pp_order_nonce = eeaPPCommerceParameters.pp_order_nonce;
-            this.button_container_id = '#eep-' + pm_slug + '-payment-buttons';
+            // True when the last submitted payment came from the card fields.
+            this.paid_with_card = false;
+            this.button_container_id = 'eep-' + pm_slug + '-payment-buttons';
             this.payment_method_select_lbl = $('#ee-available-payment-method-inputs-' + pm_slug + '-lbl');
             this.payment_method_info_div = $('#spco-payment-method-info-' + pm_slug);
             this.billing_form = $('#pp-' + pm_slug + '-billing-form');
             // PP order details
             this.order_nonce_input = $('#eea-' + pm_slug + '-order-nonce');
+            // Seed the hidden input so the capture form submit carries the nonce.
+            this.order_nonce_input.val(this.pp_order_nonce);
             this.order_id_input = $('#eea-' + pm_slug + '-order-id');
             this.order_status_input = $('#eea-' + pm_slug + '-order-status');
             // PP credit card fields
-            this.card_input_id = '#' + this.slug + '-card-number';
-            this.cvv_input_id = '#' + this.slug + '-cvv';
-            this.expiration_date_input_id = '#' + this.slug + '-expiration-date';
-            this.card_holder_name_input_id = '#' + this.slug + '-card-holder-name';
+            this.card_name_id = this.slug + '-card-name';
+            this.card_number_input_id = this.slug + '-card-number';
+            this.card_cvv_input_id = this.slug + '-cvv';
+            this.card_expiration_input_id = this.slug + '-expiration-date';
             this.type_separator_id = '#eep-ppc-separator-holder';
             this.card_fields_class = '.' + this.slug + '-card-fields';
             this.payment_form = this.order_nonce_input.parents('form:first');
             this.new_state_form_id = '#new_state_micro_form';
-            this.acdc_submit_btn_dv = '#' + this.slug + '-submit-dv';
             // Billing inputs.
             this.bill_address = $('#pp-' + this.slug + '-billing-form-address');
             this.bill_address2 = $('#pp-' + this.slug + '-billing-form-address2');
@@ -130,7 +127,7 @@ jQuery(document).ready(function ($) {
             this.bill_zip = $('#pp-' + this.slug + '-billing-form-zip');
             this.bill_phone = $('#pp-' + this.slug + '-billing-form-phone');
             this.add_new_state = $('#pp-' + this.slug + '-billing-form-nsmf_add_new_state');
-        }
+        };
 
 
         /**
@@ -168,13 +165,8 @@ jQuery(document).ready(function ($) {
                     }
                     // Save transaction data.
                     this_pm.transaction = response;
-                    // Now we can set up PayPal. PayPal buttons or Hosted Fields ? Or both ?
-                    if (eeaPPCommerceParameters.checkout_type !== 'express_checkout') {
-                        this_pm.setupHostedFields();
-                    }
-                    if (eeaPPCommerceParameters.checkout_type !== 'ppcp') {
-                        this_pm.setupPayPalButtons();
-                    }
+                    // Now we can set up PayPal. PayPal buttons and/or Card Fields.
+                    this_pm.initiatePayPalSetup();
                     this_pm.spco.end_ajax();
                     return true;
                 },
@@ -188,175 +180,199 @@ jQuery(document).ready(function ($) {
 
 
         /**
-         * Sets up PayPal payment button.
+         * Initiates the PayPal checkout setup.
          * @function
          */
-        this.setupPayPalButtons = function () {
+        this.initiatePayPalSetup = function () {
+            const bothEnabled = eeaPPCommerceParameters.checkout_type === 'all';
+            // Card fields show for ACDC-only or both.
+            if (bothEnabled || eeaPPCommerceParameters.checkout_type === 'ppcp') {
+                this.setupCardSession();
+            }
+            // PayPal buttons (with the enabled funding stack) show for express checkout or both.
+            if (bothEnabled || eeaPPCommerceParameters.checkout_type === 'express_checkout') {
+                this.setupPayPalSession();
+            }
+        };
+
+
+        /**
+         * Renders the PayPal (and enabled funding) buttons.
+         * @function
+         */
+        this.setupPayPalSession = function () {
             const this_pm = this;
             this_pm.spco.do_before_sending_ajax();
             paypal.Buttons({
-                style: {
-                    layout: 'vertical',
-                    color: 'blue',
-                    shape: 'rect',
-                    label: 'pay'
+                createOrder: function () {
+                    return this_pm.createOrder(null, 'paypal');
                 },
-                // Sets up the transaction when a payment button is clicked.
-                createOrder: function (data, actions) {
-                    return this_pm.createOrder();
-                },
-                // Finalize the transaction after payer approval
-                onApprove: function (data, actions) {
+                onApprove: function (data) {
                     this_pm.hideACDCForm();
-                    this_pm.completePayment(this_pm.getBillingInfo(), this_pm);
+                    this_pm.paid_with_card = false;
+                    this_pm.pp_order_id = data.orderID;
+                    this_pm.order_id_input.val(data.orderID);
+                    this_pm.completePayment(this_pm);
                 },
                 onError: function (error) {
                     console.error(eeaPPCommerceParameters.general_pp_error, error);
                     if (String(error).includes('PAYMENT_ALREADY_DONE')) {
                         // Hide any return to cart buttons, etc.
                         $('.hide-me-after-successful-payment-js').hide();
-                        // Save order ID.
-                        this_pm.saveOrderInDom();
+                        this_pm.saveOrderData();
                         this_pm.hideACDCForm();
-                        // Trigger click event on SPCO "Proceed to Next Step" button.
                         this_pm.spco.enable_submit_buttons();
                         this_pm.order_nonce_input.parents('form:first').find('.spco-next-step-btn').trigger('click');
                     } else {
-                        let message = eeaPPCommerceParameters.payment_error;
-                        this_pm.throwError(message, error, this_pm.slug);
+                        this_pm.throwError(eeaPPCommerceParameters.payment_error, error, this_pm.slug);
                     }
-                }
-            }).render(this.button_container_id);
+                },
+                onCancel: function () {
+                    console.error(eeaPPCommerceParameters.pp_canceled_msg);
+                    this_pm.displayError(eeaPPCommerceParameters.pp_canceled_msg);
+                },
+            }).render('#' + this_pm.button_container_id);
             this_pm.spco.end_ajax();
         };
 
 
         /**
-         * Sets up PayPal Hosted Fields.
+         * Renders the advanced Card Fields. 3D Secure is triggered via the order's verification method.
          * @function
          */
-        this.setupHostedFields = function () {
+        this.setupCardSession = function () {
             const this_pm = this;
             this_pm.spco.do_before_sending_ajax();
-            if (paypal.HostedFields.isEligible()) {
-                // Renders card fields
-                paypal.HostedFields.render({
-                    // Call your server to set up the transaction
-                    createOrder: function () {
-                        return this_pm.createOrder();
+            const cardFields = paypal.CardFields({
+                createOrder: function () {
+                    return this_pm.createOrder(null, 'card');
+                },
+                onApprove: function (data) {
+                    this_pm.paid_with_card = true;
+                    this_pm.pp_order_id = data.orderID;
+                    this_pm.order_id_input.val(data.orderID);
+                    this_pm.completePayment(this_pm);
+                },
+                onError: function (error) {
+                    console.error(eeaPPCommerceParameters.pm_capture_error, error);
+                    this_pm.spco.end_ajax();
+                    this_pm.highlightCardFieldsError(true);
+                },
+                style: {
+                    'input': {
+                        'font-size': '16px',
+                        'font-family': 'helvetica, tahoma, calibri, sans-serif',
+                        'color': '#3a3a3a',
+                        'padding': '0.5rem 0.75rem',
                     },
-                    styles: {
-                        '.valid': {
-                            'color': 'green'
-                        },
-                        '.invalid': {
-                            'color': 'red'
-                        }
-                    },
-                    fields: {
-                        number: {
-                            selector: this_pm.card_input_id,
-                            placeholder: "4111 1111 1111 1111"
-                        },
-                        cvv: {
-                            selector: this_pm.cvv_input_id,
-                            placeholder: "123"
-                        },
-                        expirationDate: {
-                            selector: this_pm.expiration_date_input_id,
-                            placeholder: "MM/YY"
-                        }
-                    }
-                }).then(function (cardFields) {
-                    this_pm.submitCardFieldsListener(cardFields);
-                }).catch(function (orderData) {
-                    this_pm.throwError(
-                        eeaPPCommerceParameters.hf_render_error,
-                        JSON.stringify(orderData),
-                        this_pm.slug
-                    );
+                    'input::placeholder': {'color': 'rgba(58, 58, 58, 0.5)'},
+                    ':focus': {'color': '#000000'},
+                    '.invalid': {'color': '#c0392b'},
+                },
+            });
+            // Only render the fields if the merchant is eligible for advanced card payments.
+            if (cardFields.isEligible()) {
+                Promise.all([
+                    cardFields.NumberField().render('#' + this_pm.card_number_input_id),
+                    cardFields.CVVField().render('#' + this_pm.card_cvv_input_id),
+                    cardFields.ExpiryField().render('#' + this_pm.card_expiration_input_id),
+                    cardFields.NameField().render('#' + this_pm.card_name_id),
+                ]).catch(function (err) {
+                    this_pm.throwError(eeaPPCommerceParameters.cf_render_error, err || '', this_pm.slug);
                 });
+                this_pm.addCardFieldsListener(cardFields);
             } else {
-                // Hides card fields if the merchant isn't eligible
                 this_pm.hideACDCForm();
-                this_pm.displayError(
-                    eeaPPCommerceParameters.not_acdc_eligible,
-                    $(this.button_container_id)
+                this_pm.displayError(eeaPPCommerceParameters.not_acdc_eligible);
+                this_pm.logError(
+                    'Card fields not rendered: this PayPal account is not eligible for advanced card payments.',
+                    this_pm.slug
                 );
-                // And allow Express checkout.
-                if (eeaPPCommerceParameters.checkout_type === 'ppcp') {
-                    this_pm.setupPayPalButtons();
-                }
             }
             this_pm.spco.end_ajax();
-        }
+        };
+
+
+        /**
+         * Submit the card fields payment. The SDK creates the order (via the createOrder callback),
+         * runs 3D Secure, and fires onApprove on success.
+         * @function
+         */
+        this.submitCardPayment = function (cardFields, billing_info) {
+            const this_pm = this;
+            return cardFields.submit({
+                billingAddress: {
+                    addressLine1: billing_info.address,
+                    addressLine2: billing_info.address2,
+                    adminArea2: billing_info.city,
+                    adminArea1: billing_info.state,
+                    postalCode: billing_info.zip,
+                    countryCode: billing_info.country,
+                }
+            }).catch(function (err) {
+                // Make sure we don't leave the checkout silently stuck.
+                this_pm.spco.end_ajax();
+                this_pm.highlightCardFieldsError(true);
+                // No order id means createOrder() already reported the failure.
+                if (! this_pm.pp_order_id) {
+                    return;
+                }
+                // The order existed but the 3D Secure / capture step failed, so this catch is the only handler.
+                this_pm.throwError(eeaPPCommerceParameters.pm_capture_error, err || '', this_pm.slug);
+            });
+        };
 
 
         /**
          * Listener for the card fields submit action.
          * @function
          */
-        this.submitCardFieldsListener = function (cardFields) {
+        this.addCardFieldsListener = function (cardFields) {
             const this_pm = this;
-            $("#" + this_pm.slug + "-submit").on('click', (event) => {
+            // Namespaced + rebound so re-selecting the PM never stacks a second handler.
+            $("#" + this_pm.slug + "-submit").off('click.eepPpc').on('click.eepPpc', function (event) {
                 event.preventDefault();
-                // Validate the form.
-                let state = cardFields.getState();
-                let form_valid = this_pm.payment_form.valid();
-                Object.keys(state.fields).forEach(function callback(value) {
-                    let field_valid = state.fields[value].isValid;
-                    // Highlight the problem field.
-                    if (!field_valid) {
-                        form_valid = false;
-                        $(state.fields[value].container).addClass('ee-needs-value');
-                    } else {
-                        $(state.fields[value].container).removeClass('ee-needs-value');
-                    }
-                });
-                if (form_valid) {
-                    const billing_info = this.getBillingInfo();
-                    billing_info.card_holder_name = $(this_pm.card_holder_name_input_id).val();
-                    if (! billing_info.address2) {
-                        billing_info.address2 = '';
-                    }
-                    // Make sure that we don't already have a Complete order. In which case we don't want to make PP re-capture this order.
-                    if (this_pm.pp_order_id && this_pm.pp_order_status && this_pm.pp_order_status === 'COMPLETED') {
-                        // Just complete the payment.
-                        const response_data = {
-                            pp_order_id: this_pm.pp_order_id,
-                            pp_order_nonce: this_pm.pp_order_nonce,
-                            pp_order_status: this_pm.pp_order_status,
-                        };
-                        return this_pm.completePayment(response_data, this_pm);
-                    }
-                    // Submit the card form to PP for processing the order.
-                    cardFields.submit({
-                        cardholderName: billing_info.card_holder_name,
-                        billingAddress: {
-                            streetAddress: billing_info.address,
-                            extendedAddress: billing_info.address2,
-                            region: billing_info.state,
-                            locality: billing_info.city,
-                            postalCode: billing_info.zip,
-                            countryCodeAlpha2: billing_info.country
-                        }
-                    }).then(function () {
-                        this_pm.completePayment(billing_info, this_pm);
-                    }).catch(function (err) {
-                        this_pm.throwError(
-                            eeaPPCommerceParameters.pm_capture_error,
-                            JSON.stringify(err),
-                            this_pm.slug
-                        );
-                    });
-                } else {
+                // Clear any error highlights from a previous declined attempt.
+                this_pm.highlightCardFieldsError(false);
+                // Validate the EE billing form.
+                if (! this_pm.payment_form.valid()) {
                     this_pm.displayError(
                         eeaPPCommerceParameters.form_validation_notice,
-                        $(this_pm.card_input_id)
+                        $('#' + this_pm.card_number_input_id)
                     );
+                    return;
                 }
+                // If we already have a completed order, just finish the payment (don't re-capture).
+                if (this_pm.pp_order_id && this_pm.pp_order_status === 'COMPLETED') {
+                    this_pm.completePayment(this_pm);
+                    return;
+                }
+                const billing_info = this_pm.getBillingInfo();
+                if (! billing_info.address2) {
+                    billing_info.address2 = '';
+                }
+                // Submit the card fields (creates the order and runs 3D Secure; onApprove handles success).
+                this_pm.submitCardPayment(cardFields, billing_info);
             });
-        }
+        };
+
+
+        /**
+         * Toggle an error highlight on the card field containers (the fields are in iframes,
+         * so the highlight goes on their wrappers).
+         * @function
+         */
+        this.highlightCardFieldsError = function (show) {
+            const container_ids = [
+                this.card_number_input_id,
+                this.card_cvv_input_id,
+                this.card_expiration_input_id,
+                this.card_name_id,
+            ];
+            container_ids.forEach((container_id) => {
+                $('#' + container_id).toggleClass('eep-ppc-field-error', show);
+            });
+        };
 
 
         this.getBillingInfo = function () {
@@ -387,7 +403,7 @@ jQuery(document).ready(function ($) {
          * Send a request to the server side to create an Order through the PayPal API.
          * @function
          */
-        this.createOrder = function (billing_info) {
+        this.createOrder = function (billing_info, source) {
             console.log('function createOrder()');
             this.spco.do_before_sending_ajax();
             // Do we already have a complete order?
@@ -401,10 +417,14 @@ jQuery(document).ready(function ($) {
             request_data.append('action', 'eeaPPCCreateOrder');
             // EE loads the visitor's session only for EE AJAX requests; the server checks the session checkout.
             request_data.append('ee_front_ajax', 1);
+            // The page's EE session, as SPCO requests send it; the PHP session cookie may name another one.
+            request_data.append('EESID', eei18n.EESID);
             request_data.append('txn_id', this_pm.transaction['TXN_ID']);
             request_data.append('pp_order_nonce', eeaPPCommerceParameters.pp_order_nonce);
             request_data.append('payment_method', this.slug);
             request_data.append('billing_info', JSON.stringify(billing_info));
+            // Which payment source this order is for ('card' orders get 3D Secure verification server-side).
+            request_data.append('payment_source', source || 'paypal');
             // Do a request to create an Order.
             return fetch(eei18n.ajax_url, {
                 method: 'POST',
@@ -422,6 +442,8 @@ jQuery(document).ready(function ($) {
                         if (typeof response_data.error !== 'undefined') {
                             message = response_data.error;
                         }
+                        // Creation failed, so drop any prior Order ID.
+                        this_pm.pp_order_id = '';
                         this_pm.throwError(message, response_data, this_pm.slug, false);
                         console.log('-- createOrder return false!');
                         this_pm.spco.end_ajax();
@@ -429,7 +451,8 @@ jQuery(document).ready(function ($) {
                     }
                 })
                 .catch((error) => {
-                    this_pm.throwError(error, '', this_pm.slug);
+                    this_pm.pp_order_id = '';
+                    this_pm.throwError(eeaPPCommerceParameters.payment_error, error, this_pm.slug);
                 });
         };
 
@@ -443,10 +466,8 @@ jQuery(document).ready(function ($) {
                 $(this.card_fields_class),
                 $(this.type_separator_id),
                 $(this.new_state_form_id),
-                $(this.acdc_submit_btn_dv),
             ];
             const bill_fields = [
-                $(this.card_holder_name_input_id),
                 this.bill_address,
                 this.bill_address2,
                 this.bill_city,
@@ -470,7 +491,7 @@ jQuery(document).ready(function ($) {
                     field.hide();
                 }
             );
-        }
+        };
 
 
         /**
@@ -484,10 +505,6 @@ jQuery(document).ready(function ($) {
                 this.pp_order_id = order_data.pp_order_id;
                 this.order_id_input.val(order_data.pp_order_id);
             }
-            if (typeof order_data.pp_order_nonce !== 'undefined' && order_data.pp_order_nonce) {
-                this.pp_order_nonce = order_data.pp_order_nonce;
-                this.order_nonce_input.val(order_data.pp_order_nonce);
-            }
             if (typeof order_data.pp_order_status !== 'undefined' && order_data.pp_order_status) {
                 this.pp_order_status = order_data.pp_order_status;
                 this.order_status_input.val(order_data.pp_order_status);
@@ -499,21 +516,25 @@ jQuery(document).ready(function ($) {
          * Complete the payment. Do the required last steps to submit this payment.
          * @function
          */
-        this.completePayment = function (response_data, this_pm) {
+        this.completePayment = function (this_pm) {
             // Hide any return to cart buttons, etc.
             $('.hide-me-after-successful-payment-js').hide();
             // Trigger click event on SPCO "Proceed to Next Step" button.
             this_pm.spco.enable_submit_buttons();
             this_pm.order_nonce_input.parents('form:first').find('.spco-next-step-btn').trigger('click');
             this_pm.spco.end_ajax();
-            this_pm.spco.main_container.on('spco_process_response', (event, nextStep, response) => {
+            // Namespaced + rebound so it never stacks a duplicate listener across payment attempts.
+            this_pm.spco.main_container.off('spco_process_response.eepPpc').on('spco_process_response.eepPpc', (event, nextStep, response) => {
                 // Disable the spco submit button in case there was an error response.
-                if (! response.success) {
+                if (!response.success) {
                     this_pm.disableSubmitButtons();
+                    // A declined card capture (e.g. do_direct_payment failure) flags the still-visible card fields.
+                    if (this_pm.paid_with_card) {
+                        this_pm.highlightCardFieldsError(true);
+                    }
                 }
             });
             this_pm.clearOrder();
-            return response_data;
         };
 
 
@@ -524,48 +545,51 @@ jQuery(document).ready(function ($) {
         this.clearOrder = function () {
             console.log('function clearOrder()');
             this.pp_order_id = '';
-            this.pp_order_nonce = '';
             return true;
         };
 
 
         /**
-         * Display and/or log the error.
+         * Display a message for the buyer, and log the technical detail separately.
+         *
+         * The buyer sees `message` only. PayPal's own wording, its JSON and the earlier messages of
+         * this instance go to the console and the payment method log.
+         *
          * @function
-         * @param message
-         * @param details
+         * @param message       Buyer-facing and translated.
+         * @param details       Technical detail, for the console and the log.
          * @param pm_slug
          * @param log_error
          * @param display_error
          */
         this.throwError = function (message, details, pm_slug, log_error, display_error) {
-            let error_message = eeaPPCommerceParameters.error_response;
+            let diagnostic = eeaPPCommerceParameters.error_response;
             const this_pm = this;
             if (message) {
-                error_message = error_message + ': ' + message;
+                diagnostic = diagnostic + ': ' + message;
             }
             if (typeof details.message !== 'undefined') {
-                error_message = error_message + ' ' + eeaPPCommerceParameters.processor_response + details.message;
+                diagnostic = diagnostic + ' ' + eeaPPCommerceParameters.processor_response + details.message;
             }
             // Also account for already thrown messages in this instance, in case there are more that are thrown.
-            error_message = error_message + '<br/><br/>' + this_pm.thrown_messages;
-            this_pm.thrown_messages = error_message;
+            diagnostic = diagnostic + '<br/><br/>' + this_pm.thrown_messages;
+            this_pm.thrown_messages = diagnostic;
             // But clear them after 15 seconds.
-            setTimeout(function() {
+            setTimeout(function () {
                 this_pm.thrown_messages = '';
             }, 15000);
-            console.error(error_message, details);
+            console.error(diagnostic, details);
             // front-end message
             if (display_error !== false) {
-                this.displayError(error_message + ' ' + eeaPPCommerceParameters.contact_support_msg);
+                this.displayError(message + ' ' + eeaPPCommerceParameters.contact_support_msg);
             }
             // add to PM logs
             if (typeof log_error === 'undefined' || log_error === true) {
                 if (details && typeof details !== 'string') {
                     details = JSON.stringify(details);
                 }
-                error_message += details ? ' | ' + details : '';
-                this.logError(error_message, pm_slug);
+                diagnostic += details ? ' | ' + details : '';
+                this.logError(diagnostic, pm_slug);
             }
         };
 
@@ -636,6 +660,16 @@ jQuery(document).ready(function ($) {
             if (!this.initialized) {
                 return;
             }
+            // Unbind the submit handler and clear the rendered widgets so re-selecting this PM
+            // doesn't stack duplicate handlers or duplicate buttons/card fields.
+            $("#" + this.slug + "-submit").off('click.eepPpc');
+            $('#' + this.button_container_id).empty();
+            $('#' + this.card_number_input_id).empty();
+            $('#' + this.card_cvv_input_id).empty();
+            $('#' + this.card_expiration_input_id).empty();
+            $('#' + this.card_name_id).empty();
+            // Drop any lingering decline highlight so it doesn't reappear when this PM is re-selected.
+            this.highlightCardFieldsError(false);
             // Reset the setup.
             this.initialized = false;
         };

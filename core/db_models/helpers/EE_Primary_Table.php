@@ -8,22 +8,28 @@ class EE_Primary_Table extends EE_Table_Base
 {
     /**
      *
-     * @global wpdb $wpdb
-     * @param string $table_name with or without wpdb prefix
-     * @param string $pk_column name of primary key column
-     * @param boolean $global whether the table is "global" as in there is only 1 table on an entire multisite install,
-     *                  or whether each site on a multisite install has a copy of this table
+     * @param string      $table_name with or without wpdb prefix
+     * @param string|null $pk_column  name of primary key column
+     * @param boolean     $global     whether the table is "global" as in there is only 1 table on an entire multisite install,
+     *                                or whether each site on a multisite install has a copy of this table
+     * @global wpdb       $wpdb
      */
-    public function __construct($table_name, $pk_column = null, $global = false)
+    public function __construct(string $table_name, ?string $pk_column = null, bool $global = false)
     {
         parent::__construct($table_name, $pk_column, $global);
     }
+
+
     /**
      * Gets SQL for this table and assigning it an alias. Eg " wp_esp_attendee AS Attendee "
+     *
      * @return string
+     * @throws EE_Error
      */
-    public function get_table_sql()
+    public function get_table_sql(): string
     {
-        return " " . $this->get_table_name() . " AS " . $this->get_table_alias() . " ";
+        $table_name  = $this->get_table_name();
+        $table_alias = $this->get_table_alias();
+        return " $table_name AS $table_alias ";
     }
 }

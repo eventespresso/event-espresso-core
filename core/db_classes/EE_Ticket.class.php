@@ -62,7 +62,7 @@ class EE_Ticket extends EE_Soft_Delete_Base_Class implements EEI_Line_Item_Objec
      *
      * @var EEM_Ticket
      */
-    protected $_model;
+    protected ?EEM_Base $_model = null;
 
     /**
      * cached result from method of the same name

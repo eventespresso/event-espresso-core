@@ -13,7 +13,7 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
 
 ?>
 
-<h2>
+<h2 class="ee-admin-settings-hdr">
     <?php esc_html_e('Please Confirm You Want to Permanently Delete the Following Data', 'event_espresso'); ?>
 </h2>
 <h3>

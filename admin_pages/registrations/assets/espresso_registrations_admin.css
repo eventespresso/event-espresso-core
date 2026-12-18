@@ -792,7 +792,6 @@
     align-items: center;
 }
 
-
 .espresso-admin.wp-core-ui  #edit-reg-registrant-mbox {
     .admin-side-mbox-attendee-id {
         color: var(--ee-font-color);
@@ -870,3 +869,11 @@
         text-align: end;
     }
 }
+
+
+.espresso-admin.wp-core-ui  #edit-reg-details-mbox {
+    #change-eventticket-selection {
+        margin-block-end: 1rem;
+    }
+}
+

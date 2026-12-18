@@ -14,13 +14,13 @@ abstract class EE_DB_Only_Field_Base extends EE_Model_Field_Base
 {
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::STRING);
         $this->setSchemaReadOnly(true);
         $this->setDataType(DataType::STRING);

@@ -3,8 +3,6 @@
 use EventEspresso\core\domain\entities\DbSafeDateTime;
 use EventEspresso\core\domain\services\database\DbStatus;
 use EventEspresso\core\domain\values\model\CustomSelects;
-use EventEspresso\core\exceptions\InvalidDataTypeException;
-use EventEspresso\core\exceptions\InvalidInterfaceException;
 use EventEspresso\core\exceptions\ModelConfigurationException;
 use EventEspresso\core\exceptions\UnexpectedEntityException;
 use EventEspresso\core\interfaces\ResettableInterface;
@@ -20,16 +18,16 @@ use EventEspresso\core\services\orm\ModelFieldFactory;
  * values used by models exist in basically 3 different domains, which the EE_Model_Fields help convert between:
  * 1. Client-code values (eg, controller code may refer to a date as "March 21, 2013")
  * 2. Model object values (eg, after the model object has called set() on the value and saves it onto the model object,
- * it may become a unix timestamp, eg 12312412412)
+ * it may become a Unix timestamp, eg 12312412412)
  * 3. Database values (eg, we may later decide to store dates as mysql dates, in which case they'd be stored as
  * '2013-03-21 00:00:00') Sometimes these values are the same, but often they are not. When your client code is using a
  * model's functions, you need to be aware which domain your data exists in. If it is client-code values (ie, it hasn't
- * had a EE_Model_Field call prepare_for_set on it) then use the model functions as normal. However, if you are calling
+ * had an EE_Model_Field call prepare_for_set on it) then use the model functions as normal. However, if you are calling
  * the model functions with values from the model object domain (ie, the code your writing is probably within a model
  * object, and all the values you're dealing with have had an EE_Model_Field call prepare_for_set on them), then you'll
  * want to set $values_already_prepared_by_model_object to FALSE within the argument-list of the functions you call (in
  * order to avoid re-processing those values). If your values are already in the database values domain, you'll either
- * way to convert them into the model object domain by creating model objects from those raw db values (ie,using
+ * convert them into the model object domain by creating model objects from those raw db values (ie,using
  * EEM_Base::_create_objects), or just use $wpdb directly.
  *
  * @package               Event Espresso
@@ -41,6 +39,10 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
 {
     private string $class_name;
 
+    private string $model_name;
+
+    private bool $needs_current_field_rules = false;
+
 
     /**
      * Flag to indicate whether the values provided to EEM_Base have already been prepared
@@ -48,30 +50,30 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * They almost always WILL NOT, but it's not necessarily a requirement.
      * For example, if you want to run EEM_Event::instance()->get_all(array(array('EVT_ID'=>$_GET['event_id'])));
      *
-     * @var boolean
+     * @var int $_values_already_prepared_by_model_object
      */
-    private $_values_already_prepared_by_model_object = 0;
+    private int $_values_already_prepared_by_model_object = 0;
 
     /**
      * when $_values_already_prepared_by_model_object equals this, we assume
      * the data is just like form input that needs to have the model fields'
      * prepare_for_set and prepare_for_use_in_db called on it
      */
-    const not_prepared_by_model_object = 0;
+    public const not_prepared_by_model_object = 0;
 
     /**
      * when $_values_already_prepared_by_model_object equals this, we
      * assume this value is coming from a model object and doesn't need to have
      * prepare_for_set called on it, just prepare_for_use_in_db is used
      */
-    const prepared_by_model_object = 1;
+    public const prepared_by_model_object = 1;
 
     /**
      * when $_values_already_prepared_by_model_object equals this, we assume
      * the values are already to be used in the database (ie no processing is done
      * on them by the model's fields)
      */
-    const prepared_for_use_in_db = 2;
+    public const prepared_for_use_in_db = 2;
 
 
     protected string $singular_item = 'Item';
@@ -550,6 +552,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
     protected function __construct(?string $timezone = '')
     {
         $this->class_name = get_class($this);
+        $this->model_name = str_replace("EEM_", "", $this->class_name);
         // check that the model has not been loaded too soon
         if (! did_action('AHEE__EE_System__load_espresso_addons')) {
             throw new EE_Error(
@@ -570,11 +573,12 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
          * @var EE_Table_Base[] $_tables
          */
         $this->_tables = (array) apply_filters("FHEE__{$this->class_name}__construct__tables", $this->_tables);
+        $main_table = $this->_get_main_table();
         foreach ($this->_tables as $table_alias => $table_obj) {
             /** @var $table_obj EE_Table_Base */
             $table_obj->_construct_finalize_with_alias($table_alias);
             if ($table_obj instanceof EE_Secondary_Table) {
-                $table_obj->_construct_finalize_set_table_to_join_with($this->_get_main_table());
+                $table_obj->_construct_finalize_set_table_to_join_with($main_table);
             }
         }
         /**
@@ -594,7 +598,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
                             'event_espresso'
                         ),
                         $table_alias,
-                        implode(",", $this->_fields)
+                        implode(",", array_keys($this->_fields))
                     )
                 );
             }
@@ -602,7 +606,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
                 /** @var $field_obj EE_Model_Field_Base | EE_Primary_Key_Field_Base */
                 // primary key field base has a slightly different _construct_finalize
                 /** @var $field_obj EE_Model_Field_Base */
-                $field_obj->_construct_finalize($table_alias, $field_name, $this->get_this_model_name());
+                $field_obj->_construct_finalize($table_alias, $field_name, $this->model_name);
             }
         }
         // everything is related to Extra_Meta
@@ -628,10 +632,10 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         );
         foreach ($this->_model_relations as $model_name => $relation_obj) {
             /** @var $relation_obj EE_Model_Relation_Base */
-            $relation_obj->_construct_finalize_set_models($this->get_this_model_name(), $model_name);
+            $relation_obj->_construct_finalize_set_models($this->model_name, $model_name);
         }
         foreach ($this->_indexes as $index_name => $index_obj) {
-            $index_obj->_construct_finalize($index_name, $this->get_this_model_name());
+            $index_obj->_construct_finalize($index_name, $this->model_name);
         }
         $this->set_timezone($timezone);
         // finalize default where condition strategy, or set default
@@ -648,7 +652,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         // if the cap slug hasn't been set, and we haven't set it to false on purpose
         // to indicate to NOT set it, set it to the logical default
         if ($this->_caps_slug === null) {
-            $this->_caps_slug = EEH_Inflector::pluralize_and_lower($this->get_this_model_name());
+            $this->_caps_slug = EEH_Inflector::pluralize_and_lower($this->model_name);
         }
         $this->_cap_contexts_to_cap_action_map = apply_filters(
             'FHEE__EEM_Base__cap_contexts_to_cap_action_map',
@@ -682,7 +686,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
                                 'event_espresso'
                             ),
                             $context,
-                            $this->get_this_model_name()
+                            $this->model_name
                         )
                     );
                 }
@@ -698,9 +702,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
 
     /**
      * @return LoaderInterface
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      */
     protected static function getLoader(): LoaderInterface
     {
@@ -804,9 +805,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * all its properties reset; if it wasn't instantiated, returns null)
      * @throws EE_Error
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      */
     public static function reset(?string $timezone = ''): ?EEM_Base
     {
@@ -861,9 +859,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param boolean $translated return localized strings or JUST the array.
      * @return array
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      * @throws ReflectionException
      */
     public function status_array($translated = false)
@@ -871,8 +866,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         if (! array_key_exists('Status', $this->_model_relations)) {
             return [];
         }
-        $model_name   = $this->get_this_model_name();
-        $status_type  = str_replace(' ', '_', strtolower(str_replace('_', ' ', $model_name)));
+        $status_type  = str_replace(' ', '_', strtolower(str_replace('_', ' ', $this->model_name)));
         $stati        = EEM_Status::instance()->get_all([['STS_type' => $status_type]]);
         $status_array = [];
         foreach ($stati as $status) {
@@ -942,7 +936,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return array @see
      *                            https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md
      * @throws ReflectionException
-     * @throws ReflectionException
      */
     public function alter_query_params_to_only_include_mine($query_params = [])
     {
@@ -961,7 +954,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *
      * @return string|boolean string on success, boolean false when there is no
      * foreign key to the WP_User table
-     * @throws ReflectionException
      * @throws ReflectionException
      */
     public function wp_user_field_name()
@@ -1040,7 +1032,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *                                  Eg, array('count'=>array('COUNT(REG_ID)','%d'))
      * @return array | stdClass[] like results of $wpdb->get_results($sql,OBJECT), (ie, output type is OBJECT)
      * @throws EE_Error
-     * @throws InvalidArgumentException
      * @throws ReflectionException
      */
     protected function _get_all_wpdb_results($query_params = [], $output = ARRAY_A, $columns_to_select = null)
@@ -1070,7 +1061,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param array             $query_params
      * @param null|array|string $columns_to_select
      * @return null|CustomSelects
-     * @throws InvalidArgumentException
      */
     protected function getCustomSelection(array $query_params, $columns_to_select = null): ?CustomSelects
     {
@@ -1705,6 +1695,8 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *                                         bad)
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws UnexpectedValueException
+     * @throws WP_Exception
      */
     public function update($fields_n_values, $query_params, $keep_model_objs_in_sync = true)
     {
@@ -1741,6 +1733,11 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
             $this,
             (array) $query_params
         );
+        $sanitized_values = $this->sanitizeFieldValues($fields_n_values, true);
+        if ($fields_n_values && ! $sanitized_values) {
+            return 0;
+        }
+        $fields_n_values = $sanitized_values;
         // need to verify that, for any entry we want to update, there are entries in each secondary table.
         // to do that, for each table, verify that it's PK isn't null.
         $tables = $this->get_tables();
@@ -1921,9 +1918,10 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *
      * @param array $fields_n_values array keys are field names on this model, and values are what those fields should
      *                               be updated to in the DB
-     * @return string of SQL
-     * @throws EE_Error
      * @global      $wpdb
+     * @return string of SQL
+     * @throws WP_Exception
+     * @throws EE_Error
      */
     public function _construct_update_sql($fields_n_values)
     {
@@ -2108,7 +2106,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
                 EEM_Extra_Meta::instance()->delete_permanently(
                     [
                         0 => [
-                            'EXM_type' => $this->get_this_model_name(),
+                            'EXM_type' => $this->model_name,
                             'OBJ_ID'   => [
                                 'IN',
                                 $ids_for_removal,
@@ -2317,7 +2315,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param string $qualified_column_name eg 'Event_CPT.post_name' or $field_obj->get_qualified_column()
      * @return EE_Model_Field_Base
      * @throws EE_Error
-     * @throws EE_Error
      */
     public function get_field_by_column($qualified_column_name)
     {
@@ -2329,7 +2326,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         throw new EE_Error(
             sprintf(
                 esc_html__('Could not find a field on the model "%1$s" for qualified column "%2$s"', 'event_espresso'),
-                $this->get_this_model_name(),
+                $this->model_name,
                 $qualified_column_name
             )
         );
@@ -2420,9 +2417,10 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *
      * @param string $wpdb_method
      * @param array  $arguments_to_provide
-     * @return mixed
-     * @throws EE_Error
      * @global wpdb  $wpdb
+     * @return mixed
+     * @throws ReflectionException
+     * @throws EE_Error
      */
     protected function _do_wpdb_query($wpdb_method, $arguments_to_provide)
     {
@@ -2731,13 +2729,14 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * Note: by default, we remove the "default query params"
      * because we want to get even deleted items etc.
      *
-     * @param mixed       $id_or_obj    EE_Base_Class child or its ID
-     * @param string      $model_name   like 'Event', 'Registration', etc. always singular
-     * @param array|null  $query_params @see
-     *                             https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md
+     * @param mixed      $id_or_obj    EE_Base_Class child or its ID
+     * @param string     $model_name   like 'Event', 'Registration', etc. always singular
+     * @param array|null $query_params @see
+     *                                 https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md
      * @return EE_Base_Class[]
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function get_all_related($id_or_obj, $model_name, ?array $query_params = [])
     {
@@ -2759,6 +2758,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return int how many deleted
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function delete_related($id_or_obj, $model_name, $query_params = [])
     {
@@ -2780,6 +2780,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return int how many deleted
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function delete_related_permanently($id_or_obj, $model_name, $query_params = [])
     {
@@ -2817,9 +2818,8 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         if (! isset($query_params['default_where_conditions'])) {
             $query_params['default_where_conditions'] = EE_Default_Where_Conditions::NONE;
         }
-        $this_model_name                                                 = $this->get_this_model_name();
-        $this_pk_field_name                                              = $this->get_primary_key_field()->get_name();
-        $query_params[0][ $this_model_name . "." . $this_pk_field_name ] = $id_or_obj;
+        $this_pk_field_name                                       = $this->get_primary_key_field()->get_name();
+        $query_params[0]["$this->model_name.$this_pk_field_name"] = $id_or_obj;
         return $related_model->count($query_params, $field_to_count, $distinct);
     }
 
@@ -2856,9 +2856,8 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         if (! isset($query_params['default_where_conditions'])) {
             $query_params['default_where_conditions'] = EE_Default_Where_Conditions::NONE;
         }
-        $this_model_name                                                 = $this->get_this_model_name();
-        $this_pk_field_name                                              = $this->get_primary_key_field()->get_name();
-        $query_params[0][ $this_model_name . "." . $this_pk_field_name ] = $id_or_obj;
+        $this_pk_field_name                                       = $this->get_primary_key_field()->get_name();
+        $query_params[0]["$this->model_name.$this_pk_field_name"] = $id_or_obj;
         return $related_model->sum($query_params, $field_to_sum);
     }
 
@@ -2893,7 +2892,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      */
     public function get_this_model_name()
     {
-        return str_replace("EEM_", "", get_class($this));
+        return $this->model_name;
     }
 
 
@@ -2914,7 +2913,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
             throw new EE_Error(
                 sprintf(
                     esc_html__("There is no EE_Any_Foreign_Model_Name field on model %s", "event_espresso"),
-                    $this->get_this_model_name()
+                    $this->model_name
                 )
             );
         }
@@ -2938,6 +2937,8 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return int|string new primary key on main table that got inserted
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws UnexpectedValueException
+     * @throws WP_Exception
      */
     public function insert($field_n_values)
     {
@@ -2948,6 +2949,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
          * @param EEM_Base $model           the model used
          */
         $field_n_values = (array) apply_filters('FHEE__EEM_Base__insert__fields_n_values', $field_n_values, $this);
+        $field_n_values = $this->sanitizeFieldValues($field_n_values);
         if ($this->_satisfies_unique_indexes($field_n_values)) {
             $main_table = $this->_get_main_table();
             $new_id     = $this->_insert_into_specific_table($main_table, $field_n_values, false);
@@ -3115,9 +3117,10 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param array         $fields_n_values each key should be in field's keys, and value should be an int, string or
      *                                       float
      * @param int           $new_id          for now we assume only int keys
-     * @return int ID of new row inserted, or FALSE on failure
-     * @throws EE_Error
      * @global WPDB         $wpdb            only used to get the $wpdb->insert_id after performing an insert
+     * @return int ID of new row inserted, or FALSE on failure
+     * @throws ReflectionException
+     * @throws EE_Error
      */
     protected function _insert_into_specific_table(EE_Table_Base $table, $fields_n_values, $new_id = 0)
     {
@@ -3169,6 +3172,36 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
 
 
     /**
+     * Runs each field's sanitizers on the values that client code gave for an insert or an update.
+     *
+     * @param array $fields_n_values
+     * @param bool  $keep_stored_values true removes a refused value, so an update leaves the stored value as it is
+     * @return array
+     * @throws EE_Error
+     * @throws WP_Exception
+     */
+    private function sanitizeFieldValues(array $fields_n_values, bool $keep_stored_values = false): array
+    {
+        if ($this->_values_already_prepared_by_model_object) {
+            return $fields_n_values;
+        }
+        $fields = $this->field_settings(true);
+        foreach ($fields_n_values as $field_name => $value) {
+            if (! isset($fields[ $field_name ])) {
+                continue;
+            }
+            $sanitized_value = $fields[ $field_name ]->sanitizeField($value);
+            if ($keep_stored_values && $value !== null && $sanitized_value === null) {
+                unset($fields_n_values[ $field_name ]);
+                continue;
+            }
+            $fields_n_values[ $field_name ] = $sanitized_value;
+        }
+        return $fields_n_values;
+    }
+
+
+    /**
      * Prepare the $field_obj 's value in $fields_n_values for use in the database.
      * If the field doesn't allow NULL, try to use its default. (If it doesn't allow NULL,
      * and there is no default, we pass it along. WPDB will take care of it)
@@ -3208,15 +3241,15 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
             // phpcs:disable PSR2.ControlStructures.SwitchDeclaration.TerminatingComment
             switch ($this->_values_already_prepared_by_model_object) {
                 /** @noinspection PhpMissingBreakStatementInspection */
-                case self::not_prepared_by_model_object:
+                case EEM_Base::not_prepared_by_model_object:
                     $value = $field->prepare_for_set($value);
                 // purposefully left out "return"
                 // no break
-                case self::prepared_by_model_object:
+                case EEM_Base::prepared_by_model_object:
                     /** @noinspection SuspiciousAssignmentsInspection */
                     $value = $field->prepare_for_use_in_db($value);
                 // no break
-                case self::prepared_for_use_in_db:
+                case EEM_Base::prepared_for_use_in_db:
                     // leave the value alone
             }
             // phpcs:enable
@@ -3317,6 +3350,9 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      */
     public function _get_fields_for_table($table_alias)
     {
+        if ($this->needs_current_field_rules) {
+            $this->restoreLegacyFieldRules();
+        }
         return $this->_fields[ $table_alias ];
     }
 
@@ -3734,6 +3770,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return array @see
      *                        https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md#0-where-conditions
      * @throws EE_Error
+     * @throws ReflectionException
      */
     public function caps_where_conditions($context = self::caps_read)
     {
@@ -3799,6 +3836,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param array                       $where_query_params
      * @return array
      * @throws EE_Error
+     * @throws ReflectionException
      * @see https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params
      *                                                                  .md#0-where-conditions
      */
@@ -3979,7 +4017,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return array @see
      *                                    https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md#0-where-conditions
      * @throws EE_Error
-     * @throws EE_Error
+     * @throws ReflectionException
      */
     private function _get_default_where_conditions($model_relation_path = '')
     {
@@ -4001,7 +4039,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return array @see
      *                                    https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md#0-where-conditions
      * @throws EE_Error
-     * @throws EE_Error
+     * @throws ReflectionException
      */
     protected function _get_minimum_where_conditions($model_relation_path = '')
     {
@@ -4042,6 +4080,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *
      * @param string $model_relation_chain like 'Question.Question_Group.Event'
      * @return array numerically indexed, values are columns to select and rename, eg "Event.ID AS 'Event.ID'"
+     * @throws EE_Error
      */
     public function _get_columns_to_select_for_this_model($model_relation_chain = '')
     {
@@ -4050,7 +4089,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         $table_alias_with_model_relation_chain_prefix =
             EE_Model_Parser::extract_table_alias_model_relation_chain_prefix(
                 $model_relation_chain,
-                $this->get_this_model_name()
+                $this->model_name
             );
         foreach ($fields as $field_obj) {
             $selects[] = $table_alias_with_model_relation_chain_prefix
@@ -4521,6 +4560,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param EE_Model_Field_Base|string $field_obj . If string, should be one of EEM_Base::_valid_wpdb_data_types
      * @return string
      * @throws EE_Error
+     * @throws WP_Exception
      */
     private function _construct_op_and_value($op_and_value, $field_obj)
     {
@@ -4643,6 +4683,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *                                              '%s'
      * @return string
      * @throws EE_Error
+     * @throws WP_Exception
      */
     public function _construct_between_value($values, $field_obj)
     {
@@ -4665,6 +4706,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param EE_Model_Field_Base|string $field_obj if string, it should be a wpdb data type like '%s', or '%d'
      * @return string of SQL to follow an 'IN' or 'NOT IN' operator
      * @throws EE_Error
+     * @throws WP_Exception
      */
     public function _construct_in_value($values, $field_obj)
     {
@@ -4697,6 +4739,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param EE_Model_Field_Base|string $field_obj if string it should be a wpdb data type like '%d'
      * @return false|null|string
      * @throws EE_Error
+     * @throws WP_Exception
      */
     private function _wpdb_prepare_using_field($value, $field_obj)
     {
@@ -4866,7 +4909,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param mixed|string $limit       The limit for this select
      * @return string                The final select join element for the query.
      * @throws EE_Error
-     * @throws EE_Error
      */
     public function _construct_limit_join_select($table_alias, $limit)
     {
@@ -4913,7 +4955,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *
      * @param string $alias_prefixed table alias to join to (this table should already be in the FROM SQL clause)
      * @return string
-     * @throws EE_Error
      * @throws EE_Error
      */
     public function _construct_internal_join_to_table_with_alias($alias_prefixed)
@@ -5237,6 +5278,9 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      */
     public function field_settings($include_db_only_fields = false)
     {
+        if ($this->needs_current_field_rules) {
+            $this->restoreLegacyFieldRules();
+        }
         if ($include_db_only_fields) {
             if ($this->_cached_fields === null) {
                 $this->_cached_fields = [];
@@ -5306,7 +5350,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
                 throw new EE_Error(
                     sprintf(
                         esc_html__('Could not create instance of class %s from row %s', 'event_espresso'),
-                        $this->get_this_model_name(),
+                        $this->model_name,
                         http_build_query($row)
                     )
                 );
@@ -5595,14 +5639,14 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
                 $table_obj->get_fully_qualified_pk_column(),
                 $table_obj->get_pk_column()
             );
-            // there is a primary key on this table and its not set. Use defaults for all its columns
+            // there is a primary key on this table and it's not set. Use defaults for all its columns
             if ($table_pk_value === null && $table_obj->get_pk_column()) {
                 foreach ($this->_get_fields_for_table($table_alias) as $field_name => $field_obj) {
                     if (! $field_obj->is_db_only_field()) {
-                        // prepare field as if its coming from db
-                        $prepared_value                            =
-                            $field_obj->prepare_for_set($field_obj->get_default_value());
-                        $this_model_fields_n_values[ $field_name ] = $field_obj->prepare_for_use_in_db($prepared_value);
+                        // prepare field as if it's coming from db
+                        $this_model_fields_n_values[ $field_name ] = $field_obj->prepare_for_use_in_db(
+                            $field_obj->prepare_for_set($field_obj->get_default_value())
+                        );
                     }
                 }
             } else {
@@ -5742,7 +5786,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      */
     private function _get_class_name()
     {
-        return "EE_" . $this->get_this_model_name();
+        return "EE_" . $this->model_name;
     }
 
 
@@ -5827,6 +5871,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return EE_Base_Class
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function ensure_is_obj($base_class_obj_or_id, $ensure_is_in_db = false)
     {
@@ -5913,7 +5958,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
 
     /**
      * Sets whether the values passed to the model (eg, values in WHERE, values in INSERT, UPDATE, etc)
-     * have already been ran through the appropriate model field's prepare_for_use_in_db method. IE, they have
+     * have already been run through the appropriate model field's prepare_for_use_in_db method. IE, they have
      * been sanitized and converted into the appropriate domain.
      * Usually the only place you'll want to change the default (which is to assume values have NOT been sanitized by
      * the model object/model field) is when making a method call from WITHIN a model object, which has direct access
@@ -5929,9 +5974,9 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return void
      */
     public function assume_values_already_prepared_by_model_object(
-        $values_already_prepared = self::not_prepared_by_model_object
+        $values_already_prepared = EEM_Base::not_prepared_by_model_object
     ) {
-        $this->_values_already_prepared_by_model_object = $values_already_prepared;
+        $this->_values_already_prepared_by_model_object = (int) $values_already_prepared;
     }
 
 
@@ -5940,7 +5985,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *
      * @return int
      */
-    public function get_assumption_concerning_values_already_prepared_by_model_object()
+    public function get_assumption_concerning_values_already_prepared_by_model_object(): int
     {
         return $this->_values_already_prepared_by_model_object;
     }
@@ -6142,6 +6187,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @return int number of rows updated
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function update_by_ID($fields_n_values, $id)
     {
@@ -6388,7 +6434,7 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
         foreach ($cap_restrictions as $cap => $restriction_if_no_cap) {
             if (
                 ! EE_Capabilities::instance()
-                                 ->current_user_can($cap, $this->get_this_model_name() . '_model_applying_caps')
+                                 ->current_user_can($cap, "{$this->model_name}_model_applying_caps")
             ) {
                 $missing_caps[ $cap ] = $restriction_if_no_cap;
             }
@@ -6617,9 +6663,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      * @param EE_Base_Class|array $model_obj_or_fields_n_values
      * @return bool
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      * @throws ReflectionException
      * @throws UnexpectedEntityException
      * @since 4.9.74.p
@@ -6660,9 +6703,6 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
      *
      * @return null|string
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      * @throws ModelConfigurationException
      * @throws ReflectionException
      * @since 4.9.74.p
@@ -6832,6 +6872,31 @@ abstract class EEM_Base extends EE_Base implements ResettableInterface
                     $this->{$key} = ! is_null($val) ? (string) $val : null;
                 } else {
                     $this->{$key} = $val;
+                }
+            }
+        }
+        if (! isset($this->model_name)) {
+            $this->model_name                = str_replace('EEM_', '', static::class);
+            $this->needs_current_field_rules = true;
+            $this->_invalidate_field_caches();
+        }
+    }
+
+
+    /**
+     * A model serialized by a version without field sanitizers and normalizers has fields without those rules.
+     * __unserialize() flags such a model. The first call to field_settings() or _get_fields_for_table() then
+     * copies the rules from the current model, because add-ons may not have registered their fields at unserialize.
+     */
+    private function restoreLegacyFieldRules(): void
+    {
+        $this->needs_current_field_rules = false;
+        $definitions                     = static::instance()->field_settings(true);
+        foreach ($this->_fields as $fields) {
+            foreach ($fields as $name => $field) {
+                if (isset($definitions[ $name ])) {
+                    $field->addFieldSanitizers($definitions[ $name ]->getFieldSanitizers());
+                    $field->addFieldNormalizers($definitions[ $name ]->getFieldNormalizers());
                 }
             }
         }

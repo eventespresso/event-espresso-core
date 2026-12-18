@@ -9,11 +9,14 @@ class EE_All_Caps_Text_Field extends EE_Text_Field_Base
     /**
      * makes it all upper case, and key-like
      *
-     * @param string $value_inputted_for_field_on_model_object
+     * @param string $value a new value that was provided for the model object field
      * @return string
      */
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
-        return strtoupper(sanitize_key($value_inputted_for_field_on_model_object));
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
+        }
+        return strtoupper(sanitize_key($value));
     }
 }

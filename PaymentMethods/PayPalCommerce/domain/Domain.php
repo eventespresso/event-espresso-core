@@ -62,6 +62,16 @@ class Domain
     public const META_KEY_TOKEN_EXPIRES_IN = 'expires_in';
 
     /**
+     * Name of the extra meta that stores the client token (JWT) used to initialize the front end SDK.
+     */
+    public const META_KEY_CLIENT_TOKEN = 'client_token';
+
+    /**
+     * Name of the extra meta that stores the expiration date of the client token.
+     */
+    public const META_KEY_CLIENT_TOKEN_EXPIRES_IN = 'client_token_expires_in';
+
+    /**
      * Name of the extra meta that holds the partner client ID.
      */
     public const META_KEY_PARTNER_CLIENT_ID = 'partner_client_id';
@@ -95,6 +105,31 @@ class Domain
      * Name of the extra meta that stores the allowed PP checkout type selected by merchant while onboarding.
      */
     public const META_KEY_ALLOWED_CHECKOUT_TYPE = 'allowed_checkout_type';
+
+    /**
+     * Checkout type: PayPal Express Checkout (wallet buttons) only.
+     */
+    public const CHECKOUT_TYPE_EXPRESS = 'express_checkout';
+
+    /**
+     * Checkout type: Advanced Credit and Debit Card (ACDC) only.
+     */
+    public const CHECKOUT_TYPE_PPCP = 'ppcp';
+
+    /**
+     * Checkout type: both Express Checkout and ACDC.
+     */
+    public const CHECKOUT_TYPE_ALL = 'all';
+
+    /**
+     * Payment source: PayPal wallet (Express Checkout buttons).
+     */
+    public const PAYMENT_SOURCE_PAYPAL = 'paypal';
+
+    /**
+     * Payment source: Advanced Credit and Debit Card fields.
+     */
+    public const PAYMENT_SOURCE_CARD = 'card';
 
     /**
      * Name of the extra meta that stores the selected PP function options.
@@ -177,29 +212,26 @@ class Domain
     public const PM_SLUG = 'paypalcheckout';
 
     /**
-     * Holds an array of funding options.
+     * Holds this payment method type (PMD_type).
+     */
+    public const PM_TYPE = 'PayPalCheckout';
+
+    /**
+     * Funding sources the SDK can enable/disable at checkout (via the disable-funding SDK param).
+     * (giropay and sofort are now absent - PayPal discontinued them.)
      */
     public const FUNDING_OPTIONS = [
         'venmo',
         'paylater',
+        'credit',
         'bancontact',
         'blik',
         'eps',
-        'giropay',
         'ideal',
         'mercadopago',
         'mybank',
         'p24',
         'sepa',
-        'sofort',
-    ];
-
-    /**
-     * Holds an array of default/enabled funding options.
-     */
-    public const DEFAULT_FUNDING_OPTIONS = [
-        'venmo',
-        'paylater',
     ];
 
 

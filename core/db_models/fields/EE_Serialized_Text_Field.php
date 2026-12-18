@@ -1,5 +1,6 @@
 <?php
 
+use EventEspresso\core\services\converters\SerializedData;
 use EventEspresso\core\services\orm\model_field\SchemaType;
 
 /**
@@ -12,13 +13,13 @@ class EE_Serialized_Text_Field extends EE_Text_Field_Base
 {
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType([SchemaType::OBJECT, SchemaType::STRING]);
     }
 
@@ -26,60 +27,68 @@ class EE_Serialized_Text_Field extends EE_Text_Field_Base
     /**
      * Value SHOULD be an array, and we want to now convert it to a serialized string
      *
-     * @param array $value_of_field_on_model_object
+     * @param array $value the value set on the model object field
      * @return string
      */
-    public function prepare_for_use_in_db($value_of_field_on_model_object)
+    public function prepare_for_use_in_db($value)
     {
-        return maybe_serialize($value_of_field_on_model_object);
+        if ($this->hasDatabaseInputNormalizer()) {
+            return $this->normalizeDatabaseInput($value);
+        }
+        return maybe_serialize($value);
     }
 
 
-    public function prepare_for_set($value_inputted_for_field_on_model_object)
+    public function prepare_for_set($value)
     {
-        $value_inputted_for_field_on_model_object =
-            EEH_Array::maybe_unserialize($value_inputted_for_field_on_model_object);
-        if (is_string($value_inputted_for_field_on_model_object)) {
-            return parent::prepare_for_set($value_inputted_for_field_on_model_object);
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($value);
         }
-        if (is_array($value_inputted_for_field_on_model_object)) {
-            return array_map([$this, 'prepare_for_set'], $value_inputted_for_field_on_model_object);
+        $value = SerializedData::maybeUnserialize($value);
+        if (is_string($value)) {
+            return parent::prepare_for_set($value);
+        }
+        if (is_array($value)) {
+            return array_map([$this, 'prepare_for_set'], $value);
         }
         // so they passed NULL or an INT or something wack
-        return $value_inputted_for_field_on_model_object;
+        return $value;
     }
 
 
     /**
-     * Value provided should definetely be a serialized string. We should unserialize into an array
+     * Value provided should definitely be a serialized string. We should unserialize into an array
      *
-     * @param string $value_found_in_db_for_model_object
+     * @param string $value a value that was just retrieved from the DB for the model object field
      * @return array
      */
-    public function prepare_for_set_from_db($value_found_in_db_for_model_object)
+    public function prepare_for_set_from_db($value)
     {
-        return EEH_Array::maybe_unserialize($value_found_in_db_for_model_object);
+        if ($this->hasDatabaseOutputNormalizer()) {
+            return $this->normalizeDatabaseOutput($value);
+        }
+        return SerializedData::maybeUnserialize($value);
     }
 
 
     /**
      * Gets a string representation of the array
      *
-     * @param mixed       $value_on_field_to_be_outputted
+     * @param mixed       $value the model object field value to be displayed
      * @param string|null $schema , possible values are ',', others can be added
      * @return string
      */
-    public function prepare_for_pretty_echoing($value_on_field_to_be_outputted, ?string $schema = null)
+    public function prepare_for_pretty_echoing($value, ?string $schema = null)
     {
         switch ($schema) {
             case 'print_r':
-                $pretty_value = print_r($value_on_field_to_be_outputted, true);
+                $pretty_value = print_r($value, true);
                 break;
             case 'as_table':
-                $pretty_value = EEH_Template::layout_array_as_table($value_on_field_to_be_outputted);
+                $pretty_value = EEH_Template::layout_array_as_table($value);
                 break;
             default:
-                $pretty_value = implode(", ", $value_on_field_to_be_outputted);
+                $pretty_value = implode(", ", $value);
         }
         return $pretty_value;
     }

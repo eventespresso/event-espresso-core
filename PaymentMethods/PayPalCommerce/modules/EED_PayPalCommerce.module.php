@@ -3,15 +3,14 @@
 use EventEspresso\core\domain\services\database\DbStatus;
 use EventEspresso\core\services\loaders\LoaderFactory;
 use EventEspresso\core\services\request\DataType;
-use EventEspresso\PaymentMethods\PayPalCommerce\api\clients\ClientToken;
 use EventEspresso\PaymentMethods\PayPalCommerce\api\orders\CaptureOrder;
 use EventEspresso\PaymentMethods\PayPalCommerce\api\orders\CreateOrder;
 use EventEspresso\PaymentMethods\PayPalCommerce\api\orders\OrderDetails;
 use EventEspresso\PaymentMethods\PayPalCommerce\api\PayPalApi;
-use EventEspresso\PaymentMethods\PayPalCommerce\api\FirstPartyPayPalApi;
-use EventEspresso\PaymentMethods\PayPalCommerce\api\ThirdPartyPayPalApi;
+use EventEspresso\PaymentMethods\PayPalCommerce\api\PayPalApiFactory;
+use EventEspresso\PaymentMethods\PayPalCommerce\api\ResponseMessage;
 use EventEspresso\PaymentMethods\PayPalCommerce\domain\Domain;
-use EventEspresso\PaymentMethods\PayPalCommerce\tools\extra_meta\PayPalExtraMetaManager;
+use EventEspresso\PaymentMethods\PayPalCommerce\PayPalCheckout\domain\OrderInspector;
 use EventEspresso\PaymentMethods\PayPalCommerce\tools\logging\PayPalLogger;
 
 /**
@@ -98,23 +97,21 @@ class EED_PayPalCommerce extends EED_Module
     public static function createOrderRequest(): void
     {
         $paypal_pm   = EED_PayPalCommerce::getPaymentMethod();
-        $post_params = EED_Module::getRequest()->postParams();
-        if (! $paypal_pm instanceof EE_Payment_Method) {
-            PayPalLogger::errorLogAndExit(
-                esc_html__('Related payment method not found (create Order).', 'event_espresso'),
-                $post_params
-            );
-        }
-        if (
-            ! wp_verify_nonce(
-                EED_Module::getRequest()->getRequestParam('pp_order_nonce', '', DataType::STRING),
-                Domain::CAPTURE_ORDER_NONCE_NAME
-            )
-        ) {
+        $request     = EED_Module::getRequest();
+        $post_params = $request->postParams();
+        // Verify the nonce before creating an order for this (possibly logged-out) request.
+        $order_nonce = $request->getRequestParam('pp_order_nonce', '', DataType::STRING);
+        if (! wp_verify_nonce($order_nonce, Domain::CAPTURE_ORDER_NONCE_NAME)) {
             PayPalLogger::errorLogAndExit(
                 esc_html__('Your session has expired. Please reload the page and try again.', 'event_espresso'),
                 $post_params,
                 $paypal_pm
+            );
+        }
+        if (! $paypal_pm instanceof EE_Payment_Method) {
+            PayPalLogger::errorLogAndExit(
+                esc_html__('Related payment method not found (create Order).', 'event_espresso'),
+                $post_params
             );
         }
         $transaction  = EED_PayPalCommerce::getTransaction();
@@ -147,7 +144,12 @@ class EED_PayPalCommerce extends EED_Module
                 $paypal_pm
             );
         }
-        $order_data = EED_PayPalCommerce::createOrder($transaction, $billing_info, $paypal_pm);
+        $payment_source = $request->getRequestParam(
+            'payment_source',
+            Domain::PAYMENT_SOURCE_PAYPAL,
+            DataType::STRING
+        );
+        $order_data     = EED_PayPalCommerce::createOrder($transaction, $billing_info, $paypal_pm, $payment_source);
         wp_send_json($order_data);
     }
 
@@ -158,6 +160,7 @@ class EED_PayPalCommerce extends EED_Module
      * @param EE_Transaction    $transaction
      * @param array             $billing_info
      * @param EE_Payment_Method $paypal_pm
+     * @param string            $payment_source
      * @return array
      * @throws EE_Error
      * @throws ReflectionException
@@ -165,7 +168,8 @@ class EED_PayPalCommerce extends EED_Module
     public static function createOrder(
         EE_Transaction    $transaction,
         array             $billing_info,
-        EE_Payment_Method $paypal_pm
+        EE_Payment_Method $paypal_pm,
+        string            $payment_source = Domain::PAYMENT_SOURCE_PAYPAL
     ): array {
         $create_order_api = EED_PayPalCommerce::getCreateOrderApi($transaction, $billing_info, $paypal_pm);
         if (! $create_order_api instanceof CreateOrder) {
@@ -174,6 +178,7 @@ class EED_PayPalCommerce extends EED_Module
                 'message' => esc_html__('The Create Order API request fault.', 'event_espresso'),
             ];
         }
+        $create_order_api->setPaymentSource($payment_source);
         // Make sure we have a payment method saved.
         $payment_method = EED_PayPalCommerce::getPaymentMethod();
         if ($payment_method->ID()) {
@@ -189,14 +194,23 @@ class EED_PayPalCommerce extends EED_Module
                     $order,
                     $order['error']
                 );
+                // Save the payment, because outside EE_PMT_Base nothing else saves it.
+                $last_payment->save();
             }
             return [
                 'error'    => 'CREATE_ORDER_API_RESPONSE_ERROR',
-                'message'  => EEG_PayPalCheckout::getResponseMessage($order['response'], $order['message']),
+                'message'  => ResponseMessage::forResponse($order['response'], $order['message']),
                 'response' => $order['message'],
             ];
         }
         $transaction->save();
+        // The capture and order-details URLs are built from this ID, so never store one that is malformed.
+        if (! OrderInspector::isValidOrderId($order['id'] ?? '')) {
+            return [
+                'error'   => 'CREATE_ORDER_INVALID_ORDER_ID',
+                'message' => esc_html__('PayPal returned an invalid Order ID.', 'event_espresso'),
+            ];
+        }
         // The gateway captures only this order: the buyer's browser can create orders with any custom_id or payee.
         $transaction->update_extra_meta(Domain::META_KEY_ORDER_ID, $order['id']);
         return [
@@ -272,7 +286,7 @@ class EED_PayPalCommerce extends EED_Module
         array             $billing_info,
         EE_Payment_Method $paypal_pm
     ): ?CreateOrder {
-        $paypal_api = EED_PayPalCommerce::getPayPalApi($paypal_pm);
+        $paypal_api = PayPalApiFactory::getPayPalApi($paypal_pm);
         if (! $paypal_api instanceof PayPalApi) {
             return null;
         }
@@ -295,7 +309,7 @@ class EED_PayPalCommerce extends EED_Module
         EE_Payment_Method $paypal_pm,
         string            $order_id
     ): ?CaptureOrder {
-        $paypal_api = EED_PayPalCommerce::getPayPalApi($paypal_pm);
+        $paypal_api = PayPalApiFactory::getPayPalApi($paypal_pm);
         if (! $paypal_api instanceof PayPalApi) {
             return null;
         }
@@ -318,74 +332,11 @@ class EED_PayPalCommerce extends EED_Module
         EE_Transaction    $transaction,
         EE_Payment_Method $paypal_pm
     ): ?OrderDetails {
-        $paypal_api = EED_PayPalCommerce::getPayPalApi($paypal_pm);
+        $paypal_api = PayPalApiFactory::getPayPalApi($paypal_pm);
         if (! $paypal_api instanceof PayPalApi) {
             return null;
         }
         return LoaderFactory::getNew(OrderDetails::class, [$paypal_api, $order_id, $transaction]);
-    }
-
-
-    /**
-     * Return a PayPal API object, or false on failure.
-     *
-     * @param EE_Payment_Method $paypal_pm
-     * @return PayPalApi|null
-     * @throws EE_Error
-     * @throws ReflectionException
-     */
-    public static function getPayPalApi(EE_Payment_Method $paypal_pm): ?PayPalApi
-    {
-        // Try getting the first party credentials to determine if this is a first party integration that's active.
-        $client_id     = PayPalExtraMetaManager::getPmOption($paypal_pm, Domain::META_KEY_CLIENT_ID);
-        $client_secret = PayPalExtraMetaManager::getPmOption($paypal_pm, Domain::META_KEY_CLIENT_SECRET);
-        $bn_code       = PayPalExtraMetaManager::getPmOption($paypal_pm, Domain::META_KEY_BN_CODE);
-        if ($client_id && $client_secret) {
-            return new FirstPartyPayPalApi($client_id, $client_secret, $bn_code, $paypal_pm->debug_mode());
-        }
-        // Third party integration credentials:
-        $access_token = EED_PayPalOnboard::getPartnerAccessToken($paypal_pm);
-        if (! $access_token || ! $bn_code) {
-            return null;
-        }
-        $partner_client_id = PayPalExtraMetaManager::getPmOption($paypal_pm, Domain::META_KEY_PARTNER_CLIENT_ID) ?: '';
-        $payer_id          = PayPalExtraMetaManager::getPmOption($paypal_pm, Domain::META_KEY_SELLER_MERCHANT_ID) ?: '';
-        return new ThirdPartyPayPalApi(
-            $access_token,
-            $bn_code,
-            $partner_client_id,
-            $payer_id,
-            $paypal_pm->debug_mode()
-        );
-    }
-
-
-    /**
-     * Requests a client token.
-     *
-     * @param EE_Payment_Method $paypal_pm
-     * @return array
-     * @throws EE_Error
-     * @throws ReflectionException
-     */
-    public static function requestClientToken(EE_Payment_Method $paypal_pm): array
-    {
-        $error      = ['error' => 'GET_CLIENT_TOKEN_FAULT'];
-        $paypal_api = EED_PayPalCommerce::getPayPalApi($paypal_pm);
-        if (! $paypal_api instanceof PayPalApi) {
-            $error['message'] = esc_html__('Got an error while trying to get the client token.', 'event_espresso');
-            return $error;
-        }
-        $client_token_api = new ClientToken($paypal_api, $paypal_pm->debug_mode());
-        $client_token     = $client_token_api->getToken();
-        if (isset($client_token['error'])) {
-            return $client_token;
-        }
-        if (empty($client_token)) {
-            $error['message'] = esc_html__('Client token not valid.', 'event_espresso');
-            return $error;
-        }
-        return $client_token;
     }
 
 
@@ -410,22 +361,6 @@ class EED_PayPalCommerce extends EED_Module
             return null;
         }
         return $transaction;
-    }
-
-
-    /**
-     * Return a PayPal API object, or false on failure.
-     *
-     * @param EE_Payment_Method $paypal_pm
-     * @return bool
-     * @throws EE_Error
-     * @throws ReflectionException
-     */
-    public static function isThirdParty(EE_Payment_Method $paypal_pm): bool
-    {
-        $pp_meta_data = PayPalExtraMetaManager::getAllData($paypal_pm);
-        return ! empty($pp_meta_data[ Domain::META_KEY_SELLER_MERCHANT_ID ])
-               && ! empty($pp_meta_data[ Domain::META_KEY_ACCESS_TOKEN ]);
     }
 
 

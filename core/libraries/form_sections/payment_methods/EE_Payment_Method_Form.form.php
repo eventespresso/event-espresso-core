@@ -178,7 +178,8 @@ class EE_Payment_Method_Form extends EE_Model_Form_Section
         parent::populate_model_obj($model_obj);
         $extra_meta = $model_obj->all_extra_meta_array();
         foreach ($this->_extra_meta_inputs as $input_name => $extra_meta_input) {
-            if (isset($extra_meta[ $input_name ])) {
+            // a setting saved as null stays empty; only a setting that was never saved keeps its default
+            if (array_key_exists($input_name, $extra_meta)) {
                 $extra_meta_input->set_default($extra_meta[ $input_name ]);
             }
         }

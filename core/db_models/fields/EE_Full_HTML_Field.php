@@ -17,13 +17,13 @@ class EE_Full_HTML_Field extends EE_Text_Field_Base
 {
     /**
      * @param string $table_column
-     * @param string $nicename
+     * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::STRING);
     }
 
@@ -31,18 +31,18 @@ class EE_Full_HTML_Field extends EE_Text_Field_Base
     /**
      * Does shortcodes and auto-paragraphs the content (unless schema is 'no_wpautop')
      *
-     * @param mixed       $value_on_field_to_be_outputted
+     * @param mixed       $value the model object field value to be displayed
      * @param string|null $schema
      * @return string
      */
-    public function prepare_for_pretty_echoing($value_on_field_to_be_outputted, ?string $schema = null)
+    public function prepare_for_pretty_echoing($value, ?string $schema = null)
     {
         if ($schema == 'form_input') {
-            return parent::prepare_for_pretty_echoing($value_on_field_to_be_outputted, $schema);
+            return parent::prepare_for_pretty_echoing($value, $schema);
         } elseif ($schema == 'no_wpautop') {
-            return do_shortcode(parent::prepare_for_pretty_echoing($value_on_field_to_be_outputted, $schema));
+            return do_shortcode(parent::prepare_for_pretty_echoing($value, $schema));
         } else {
-            return wpautop(do_shortcode(parent::prepare_for_pretty_echoing($value_on_field_to_be_outputted, $schema)));
+            return wpautop(do_shortcode(parent::prepare_for_pretty_echoing($value, $schema)));
         }
     }
 

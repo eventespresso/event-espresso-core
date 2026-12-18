@@ -14,8 +14,29 @@
     width: 100%;
     margin: 0 auto;
 }
-.card_field{
+.card_field {
+    display: flex;
+    align-items: stretch;
     width: 100%;
+    border: none;
+    background: transparent;
+    box-sizing: border-box;
+    margin-top: 6px;
+    margin-bottom: 16px;
+}
+.card_field > div {
+    flex: 1 1 auto;
+}
+/* Highlights the card fields when a payment is declined server-side. */
+.card_field.eep-ppc-field-error {
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px #c0392b;
+}
+input[type=text],
+select,
+textarea,
+.card_field_50,
+.card_field_75 {
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 4px;
@@ -23,71 +44,33 @@
     margin-top: 6px;
     margin-bottom: 16px;
     resize: vertical;
-    height:40px;
-    background:white;
-    font-size:17px;
-    color:#3a3a3a;
-    font-family:helvetica, tahoma, calibri, sans-serif;
+    height: 40px;
+    background: white;
+    font-size: 17px;
+    color: #3a3a3a;
+    font-family: helvetica, tahoma, calibri, sans-serif;
 }
-.card_field_50{
+input[type=text],
+select,
+textarea {
+    width: 100%;
+}
+.card_field_50 {
     width: 50%;
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    box-sizing: border-box;
-    margin-top: 6px;
-    margin-bottom: 16px;
-    resize: vertical;
-    height:40px;
-    background:white;
-    font-size:17px;
-    color:#3a3a3a;
-    font-family:helvetica, tahoma, calibri, sans-serif;
 }
-.card_field_75{
+.card_field_75 {
     width: 75%;
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    box-sizing: border-box;
-    margin-top: 6px;
-    margin-bottom: 16px;
-    resize: vertical;
-    height:40px;
-    background:white;
-    font-size:17px;
-    color:#3a3a3a;
-    font-family:helvetica, tahoma, calibri, sans-serif;
 }
 .row {
-    display: -ms-flexbox; /* IE10 */
     display: flex;
-    -ms-flex-wrap: wrap; /* IE10 */
     flex-wrap: wrap;
     margin: 0 -16px;
 }
 .col-25 {
-    -ms-flex: 25%; /* IE10 */
     flex: 25%;
 }
 .col-50 {
-    -ms-flex: 50%; /* IE10 */
     flex: 50%;
-}
-input[type=text], select, textarea {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    box-sizing: border-box;
-    margin-top: 6px;
-    margin-bottom: 16px;
-    resize: vertical;
-    height:40px;
-    background:white;
-    font-size:17px;
-    color:#3a3a3a;
-    font-family:helvetica, tahoma, calibri, sans-serif;
 }
 input[type=submit] {
     background-color: #4CAF50;

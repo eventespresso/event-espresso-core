@@ -15,23 +15,24 @@ abstract class EE_Field_With_Model_Name extends EE_Model_Field_Base
      * Usually the name of a single model. However, as in the case for custom post types,
      * it can actually be an array of models
      *
-     * @var string[]
+     * @var string|string[]
      */
+    // phpcs:ignore SlevomatCodingStandard.TypeHints.PropertyTypeHint.MissingNativeTypeHint -- Older primary keys store a string.
     protected $_model_name_pointed_to;
 
 
     /**
      * @param string          $table_column  name of column for field
-     * @param string          $nicename      should be internationalized with __('blah','event_espresso')
+     * @param string          $nice_name     should be internationalized with __('blah','event_espresso')
      * @param boolean         $nullable
      * @param int|string      $default_value data type should match field type
      * @param string|string[] $model_name    eg 'Event','Answer','Term', etc.
      *                                       Basically it's the model class's name without the "EEM_"
      */
-    public function __construct($table_column, $nicename, $nullable, $default_value, $model_name)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value, $model_name)
     {
         $this->_model_name_pointed_to = (array) $model_name;
-        parent::__construct($table_column, $nicename, $nullable, $default_value);
+        parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaType(SchemaType::STRING);
         $this->setDataType(DataType::STRING);
     }
@@ -53,7 +54,7 @@ abstract class EE_Field_With_Model_Name extends EE_Model_Field_Base
             ),
             '4.6.7'
         );
-        return $this->_model_name_pointed_to;
+        return $this->get_model_names_pointed_to();
     }
 
 
@@ -65,9 +66,7 @@ abstract class EE_Field_With_Model_Name extends EE_Model_Field_Base
      */
     public function get_model_names_pointed_to(): array
     {
-        return is_array($this->_model_name_pointed_to)
-            ? $this->_model_name_pointed_to
-            : [$this->_model_name_pointed_to];
+        return (array) $this->_model_name_pointed_to;
     }
 
 
@@ -78,15 +77,10 @@ abstract class EE_Field_With_Model_Name extends EE_Model_Field_Base
      */
     public function get_model_class_names_pointed_to(): array
     {
-        $model_names = [];
-        if (is_array($this->_model_name_pointed_to)) {
-            foreach ($this->_model_name_pointed_to as $model_name) {
-                $model_names[] = "EE_" . $model_name;
-            }
-        } else {
-            $model_names = ["EE_" . $this->_model_name_pointed_to];
-        }
-        return $model_names;
+        return array_map(
+            static fn(string $model_name): string => "EE_$model_name",
+            $this->get_model_names_pointed_to()
+        );
     }
 
 

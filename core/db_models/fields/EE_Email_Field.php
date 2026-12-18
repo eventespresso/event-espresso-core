@@ -3,8 +3,6 @@
 use EventEspresso\core\domain\services\factories\EmailAddressFactory;
 use EventEspresso\core\domain\services\validation\email\EmailValidationException;
 use EventEspresso\core\domain\values\EmailAddress;
-use EventEspresso\core\exceptions\InvalidDataTypeException;
-use EventEspresso\core\exceptions\InvalidInterfaceException;
 use EventEspresso\core\services\orm\model_field\SchemaFormat;
 use EventEspresso\core\services\request\DataType;
 
@@ -21,9 +19,8 @@ class EE_Email_Field extends EE_Text_Field_Base
      * @param string $nice_name
      * @param bool   $nullable
      * @param null   $default_value
-     * @throws InvalidArgumentException
      */
-    public function __construct($table_column, $nice_name, $nullable, $default_value = null)
+    public function __construct(string $table_column, string $nice_name, bool $nullable, $default_value = null)
     {
         parent::__construct($table_column, $nice_name, $nullable, $default_value);
         $this->setSchemaFormat(SchemaFormat::EMAIL);
@@ -35,14 +32,14 @@ class EE_Email_Field extends EE_Text_Field_Base
      * In form inputs, we should have called htmlentities and addslashes() on form inputs,
      * so we need to undo that on setting of these fields
      *
-     * @param string $email_address
+     * @param string $email_address a new value that was provided for the model object field
      * @return string
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      */
     public function prepare_for_set($email_address)
     {
+        if ($this->hasModelInputNormalizer()) {
+            return $this->normalizeModelInput($email_address);
+        }
         if (empty($email_address)) {
             return '';
         }

@@ -1,5 +1,7 @@
 <?php
 
+use EventEspresso\core\services\orm\model_field\normalizers\StripSlashesNormalizer;
+use EventEspresso\core\services\orm\model_field\normalizers\UntrustedSerializedDataNormalizer;
 use EventEspresso\core\services\request\RequestInterface;
 
 /**
@@ -249,6 +251,14 @@ class EEM_Message extends EEM_Base implements EEI_Query_Filter
             'Message_Template_Group' => new EE_Belongs_To_Relation(),
             'Transaction'            => new EE_Belongs_To_Relation(),
         ];
+        foreach (['MSG_content', 'MSG_to', 'MSG_from', 'MSG_subject'] as $field_name) {
+            $this->_fields['Message'][ $field_name ]->addFieldNormalizers(
+                [
+                    new StripSlashesNormalizer(),
+                    new UntrustedSerializedDataNormalizer()
+                ]
+            );
+        }
         parent::__construct($timezone);
     }
 

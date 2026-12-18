@@ -11,8 +11,8 @@ use EventEspresso\core\exceptions\InvalidInterfaceException;
  * @author      Michael Nelson, Brent Christensen
  * @method EE_Datetime    create_default_object()
  * @method EE_Datetime[]  get_all($query_params = [])
- * @method EE_Datetime    get_one($query_params = [])
- * @method EE_Datetime    get_one_by_ID($DTT_ID)
+ * @method EE_Datetime|null get_one($query_params = [])
+ * @method EE_Datetime|null get_one_by_ID($DTT_ID)
  */
 class EEM_Datetime extends EEM_Soft_Delete_Base
 {
@@ -718,10 +718,10 @@ class EEM_Datetime extends EEM_Soft_Delete_Base
 
 
     /**
-     * @return bool|int
+     * @return int
      * @since   5.0.0.p
      */
-    private function prepModelForQuery()
+    private function prepModelForQuery(): int
     {
         $prev_data_prep_value = $this->get_assumption_concerning_values_already_prepared_by_model_object();
         $this->assume_values_already_prepared_by_model_object(EEM_Base::prepared_for_use_in_db);
@@ -731,12 +731,13 @@ class EEM_Datetime extends EEM_Soft_Delete_Base
 
     /**
      * @param array    $query_params
-     * @param bool|int $prev_data_prep_value
-     * @return EE_Base_Class[]|EE_Datetime[]
+     * @param int $prev_data_prep_value
+     * @return EE_Datetime[]
      * @throws EE_Error
+     * @throws ReflectionException
      * @since   5.0.0.p
      */
-    private function getDatetimesAndRestoreModel(array $query_params, $prev_data_prep_value)
+    private function getDatetimesAndRestoreModel(array $query_params, int $prev_data_prep_value): array
     {
         $result = $this->get_all($query_params);
         $this->assume_values_already_prepared_by_model_object($prev_data_prep_value);

@@ -2,8 +2,6 @@
 
 use EventEspresso\core\domain\values\DateFormat;
 use EventEspresso\core\domain\values\TimeFormat;
-use EventEspresso\core\exceptions\InvalidDataTypeException;
-use EventEspresso\core\exceptions\InvalidInterfaceException;
 use EventEspresso\core\services\request\sanitizers\AllowedTags;
 
 /**
@@ -15,10 +13,7 @@ use EventEspresso\core\services\request\sanitizers\AllowedTags;
  */
 abstract class EE_Base_Class
 {
-    /**
-     * @var EEM_Base|null
-     */
-    protected $_model = null;
+    protected ?EEM_Base $_model = null;
 
     /**
      * This is an array of the original properties and values provided during construction
@@ -86,6 +81,11 @@ abstract class EE_Base_Class
     protected bool $_has_changes = false;
 
     /**
+     * true while set() copies this object's other values from the database, after its primary key was set
+     */
+    protected bool $_copying_values_from_db = false;
+
+    /**
      * This is a cache of results from custom selections done on a query that constructs this entity. The only purpose
      * for these values is for retrieval of the results, they are not further queryable and they are not persisted to
      * the db.  They also do not automatically update if there are any changes to the data that produced their results.
@@ -116,9 +116,6 @@ abstract class EE_Base_Class
      * @param array   $date_formats                            An array of date formats to set on construct where first
      *                                                         value is the date_format and second value is the time
      *                                                         format.
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -164,7 +161,7 @@ abstract class EE_Base_Class
                     $fieldValues[ $fieldName ] ?? null
                 );
             } else {
-                // we're constructing a brand new instance of the model object.
+                // we're constructing a brand-new instance of the model object.
                 // Generally, this means we'll need to do more field validation
                 $this->set(
                     $fieldName,
@@ -238,9 +235,6 @@ abstract class EE_Base_Class
      * @param string $field_name
      * @return mixed|null
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_original($field_name)
@@ -272,11 +266,9 @@ abstract class EE_Base_Class
      * @param string $field_name
      * @param mixed  $field_value
      * @param bool   $use_default
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws UnexpectedValueException
      * @throws Exception
      */
     public function set(string $field_name, $field_value, bool $use_default = false)
@@ -290,9 +282,8 @@ abstract class EE_Base_Class
         ) {
             return;
         }
-        $model              = $this->get_model();
-        $this->_has_changes = true;
-        $field_obj          = $model->field_settings_for($field_name);
+        $model     = $this->get_model();
+        $field_obj = $model->field_settings_for($field_name);
         if (! $field_obj instanceof EE_Model_Field_Base) {
             throw new EE_Error(
                 sprintf(
@@ -304,6 +295,15 @@ abstract class EE_Base_Class
                 )
             );
         }
+        if (! $this->_copying_values_from_db) {
+            $sanitized_value = $field_obj->sanitizeField($field_value);
+            // a refused value never takes the place of a value this object already has
+            if ($field_value !== null && $sanitized_value === null && isset($this->_fields[ $field_name ])) {
+                return;
+            }
+            $field_value = $sanitized_value;
+        }
+        $this->_has_changes = true;
         // if ( method_exists( $field_obj, 'set_timezone' )) {
         if ($field_obj instanceof EE_Datetime_Field) {
             $field_obj->set_timezone($this->_timezone);
@@ -330,17 +330,22 @@ abstract class EE_Base_Class
             // what we've explicitly set on this model
             // or what we have in the db
             // echo "setting primary key!";
-            $fields_on_model = self::_get_model(get_class($this))->field_settings();
-            $obj_in_db       = self::_get_model(get_class($this))->get_one_by_ID($field_value);
-            foreach ($fields_on_model as $field_obj) {
-                if (
-                    ! array_key_exists($field_obj->get_name(), $this->_props_n_values_provided_in_constructor)
-                    && $field_obj->get_name() !== $field_name
-                ) {
-                    $this->set($field_obj->get_name(), $obj_in_db->get($field_obj->get_name()));
+            $fields_on_model = $model->field_settings();
+            $obj_in_db       = $model->get_one_by_ID($field_value);
+            $this->_copying_values_from_db = true;
+            try {
+                foreach ($fields_on_model as $field_obj) {
+                    if (
+                        ! array_key_exists($field_obj->get_name(), $this->_props_n_values_provided_in_constructor)
+                        && $field_obj->get_name() !== $field_name
+                    ) {
+                        $this->set($field_obj->get_name(), $obj_in_db->get($field_obj->get_name()));
+                    }
                 }
+            } finally {
+                $this->_copying_values_from_db = false;
             }
-            // oh this model object has an ID? well make sure its in the entity mapper
+            // oh, this model object has an ID? well make sure it's in the entity mapper
             $model->add_to_entity_map($this);
         }
         // let's unset any cache for this field_name from the $_cached_properties property.
@@ -355,9 +360,6 @@ abstract class EE_Base_Class
      * @param string $field_name
      * @param mixed  $field_value_from_db
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function set_from_db(string $field_name, $field_value_from_db)
@@ -415,11 +417,9 @@ abstract class EE_Base_Class
      * @param string $field_name  Must be the exact column name.
      * @param mixed  $field_value The value to set.
      * @return int|bool @see EE_Base_Class::update_extra_meta() for return docs.
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      * @see EE_message::get_column_value for related documentation on the necessity of this method.
      */
     public function set_field_or_extra_meta($field_name, $field_value)
@@ -448,9 +448,6 @@ abstract class EE_Base_Class
      * @param string $field_name expecting the fully qualified field name.
      * @return mixed|null  value for the field if found.  null if not found.
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_field_or_extra_meta($field_name)
@@ -474,9 +471,6 @@ abstract class EE_Base_Class
      * @access public
      * @param string $timezone A valid timezone string as described by @link http://www.php.net/manual/en/timezones.php
      * @return void
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      * @throws Exception
@@ -567,9 +561,6 @@ abstract class EE_Base_Class
      *                                       items which will be stored in an array on this object
      * @return mixed    index into cache, or just TRUE if the relation is of type Belongs_To (because there's only one
      *                                       related thing, no array)
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -641,9 +632,6 @@ abstract class EE_Base_Class
      * @param string|null $cache_type
      * @return void
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     protected function _set_cached_property($fieldname, $value, $cache_type = null)
@@ -670,9 +658,6 @@ abstract class EE_Base_Class
      *                                 see the field's prepare_for_pretty_echoing for what strings can be used
      * @return mixed                   whatever the value for the property is we're retrieving
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     protected function _get_cached_property($fieldname, $pretty = false, $extra_cache_ref = null)
@@ -698,11 +683,9 @@ abstract class EE_Base_Class
      * @param bool   $pretty
      * @param string $extra_cache_ref
      * @return mixed
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws Exception
      */
     protected function _get_fresh_property($fieldname, $pretty = false, $extra_cache_ref = null)
     {
@@ -727,9 +710,8 @@ abstract class EE_Base_Class
      * @param bool              $pretty
      * @param null              $date_or_time
      * @return void
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
+     * @throws Exception
+     * @throws Exception
      */
     protected function _prepare_datetime_field(
         EE_Datetime_Field $datetime_field,
@@ -785,10 +767,8 @@ abstract class EE_Base_Class
      * @param string $model_name   name of the related thing, eg 'Attendee',
      * @return EE_Base_Class
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws WP_Exception
      */
     protected function ensure_related_thing_is_model_obj($object_or_id, $model_name)
     {
@@ -816,9 +796,6 @@ abstract class EE_Base_Class
      * @return EE_Base_Class|bool                          entity that was cleared from the cache,
      *                                                     or true if we requested to remove a relation from all
      *                                                     or false if entity was never cached anyway.
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -909,9 +886,6 @@ abstract class EE_Base_Class
      * @param string        $current_cache_id   - the ID that was used when originally caching the object
      * @return boolean TRUE on success, FALSE on fail
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function update_cache_after_object_save(
@@ -970,9 +944,6 @@ abstract class EE_Base_Class
      *
      * @param string $relation_name
      * @return EE_Base_Class[] NOT necessarily indexed by primary keys
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -1023,9 +994,6 @@ abstract class EE_Base_Class
      *                                  you can indicate just the columns you want returned
      * @return array|EE_Base_Class[]
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function next_x($field_to_order_by = null, $limit = 1, $query_params = [], $columns_to_select = null)
@@ -1055,9 +1023,6 @@ abstract class EE_Base_Class
      *                                  you can indicate just the columns you want returned
      * @return array|EE_Base_Class[]
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function previous_x(
@@ -1088,9 +1053,6 @@ abstract class EE_Base_Class
      *                                  you can indicate just the columns you want returned
      * @return array|EE_Base_Class
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function next($field_to_order_by = null, $query_params = [], $columns_to_select = null)
@@ -1117,9 +1079,6 @@ abstract class EE_Base_Class
      *                                  you can indicate just the column you want returned
      * @return array|EE_Base_Class
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function previous($field_to_order_by = null, $query_params = [], $columns_to_select = null)
@@ -1145,9 +1104,6 @@ abstract class EE_Base_Class
      *                                - i.e. datetime, money etc.)
      * @return mixed
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get($field_name, $extra_cache_ref = null)
@@ -1162,9 +1118,6 @@ abstract class EE_Base_Class
      * @param string $field_name A valid fieldname
      * @return mixed              Whatever the raw value stored on the property is.
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error if fieldSettings is misconfigured or the field doesn't exist.
      */
     public function get_raw($field_name)
@@ -1186,9 +1139,6 @@ abstract class EE_Base_Class
      *                                         EE_Datetime_Field and but the field value is null, then
      *                                         just null is returned (because that indicates that likely
      *                                         this field is nullable).
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      * @throws ReflectionException
      */
     public function get_DateTime_object($field_name)
@@ -1225,9 +1175,6 @@ abstract class EE_Base_Class
      *                                - i.e. datetime, money etc.)
      * @return void
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function e($field_name, $extra_cache_ref = null)
@@ -1243,9 +1190,6 @@ abstract class EE_Base_Class
      * @param string $field_name
      * @return void
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function f($field_name)
@@ -1260,9 +1204,6 @@ abstract class EE_Base_Class
      * @param string $field_name
      * @return string
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_f($field_name)
@@ -1282,9 +1223,6 @@ abstract class EE_Base_Class
      *                                - i.e. datetime, money etc.)
      * @return mixed
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_pretty($field_name, $extra_cache_ref = null)
@@ -1340,9 +1278,6 @@ abstract class EE_Base_Class
      * @param string $format     format for the date returned (if NULL we use default in dt_frmt property)
      * @return string            datetime value formatted
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_date($field_name, $format = '')
@@ -1355,9 +1290,6 @@ abstract class EE_Base_Class
      * @param        $field_name
      * @param string $format
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function e_date($field_name, $format = '')
@@ -1375,9 +1307,6 @@ abstract class EE_Base_Class
      * @param string $format     format for the time returned ( if NULL we use default in tm_frmt property)
      * @return string             datetime value formatted
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_time($field_name, $format = '')
@@ -1390,9 +1319,6 @@ abstract class EE_Base_Class
      * @param        $field_name
      * @param string $format
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function e_time($field_name, $format = '')
@@ -1411,9 +1337,6 @@ abstract class EE_Base_Class
      * @param string $time_format format for the time returned (if NULL we use default in tm_frmt property)
      * @return string             datetime value formatted
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_datetime($field_name, $date_format = '', $time_format = '')
@@ -1427,9 +1350,6 @@ abstract class EE_Base_Class
      * @param string $date_format
      * @param string $time_format
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function e_datetime($field_name, $date_format = '', $time_format = '')
@@ -1446,10 +1366,8 @@ abstract class EE_Base_Class
      *                           on the object will be used.
      * @return string Date and time string in set locale or false if no field exists for the given
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws DateInvalidTimeZoneException
      *                           field name.
      * @see date_i18n function.
      */
@@ -1473,9 +1391,6 @@ abstract class EE_Base_Class
      *
      * @param string $field_name The field name being checked
      * @return EE_Datetime_Field
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -1515,9 +1430,6 @@ abstract class EE_Base_Class
      * @param string|Datetime $time      a valid time string for php datetime functions (or DateTime object)
      * @param string          $fieldname the name of the field the time is being set on (must match a EE_Datetime_Field)
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     protected function _set_time_for($time, $fieldname)
@@ -1533,9 +1445,6 @@ abstract class EE_Base_Class
      * @param string|DateTime $date      a valid date string for php datetime functions ( or DateTime object)
      * @param string          $fieldname the name of the field the date is being set on (must match a EE_Datetime_Field)
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     protected function _set_date_for($date, $fieldname)
@@ -1554,10 +1463,9 @@ abstract class EE_Base_Class
      * @param string          $field_name     the name of the field the date OR time is being set on (must match a
      *                                        EE_Datetime_Field property)
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws Exception
+     * @throws Exception
      */
     protected function _set_date_time(string $what, $datetime_value, string $field_name)
     {
@@ -1604,9 +1512,6 @@ abstract class EE_Base_Class
      * @param string $append                   You can include something to append on the timestamp
      * @return string timestamp
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function display_in_my_timezone(
@@ -1650,9 +1555,6 @@ abstract class EE_Base_Class
      *
      * @return int
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function delete()
@@ -1693,9 +1595,6 @@ abstract class EE_Base_Class
      *
      * @return int
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     protected function _delete(): int
@@ -1710,9 +1609,6 @@ abstract class EE_Base_Class
      *
      * @return int
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function delete_permanently(): int
@@ -1742,9 +1638,6 @@ abstract class EE_Base_Class
      * related model objects
      *
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function refresh_cache_of_related_objects()
@@ -1784,11 +1677,9 @@ abstract class EE_Base_Class
      *                                 the ID of the new entry on insert
      *                                 0 on failure or if the model object isn't allowed to persist
      *                                 (as determined by EE_Base_Class::allow_persist())
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
-     * @throws InvalidArgumentException
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function save($set_cols_n_values = [])
     {
@@ -1825,11 +1716,11 @@ abstract class EE_Base_Class
         // now get current attribute values
         $save_cols_n_values = $this->_fields;
         // if the object already has an ID, update it. Otherwise, insert it
-        // also: change the assumption about values passed to the model NOT being prepare dby the model object.
+        // also: change the assumption about values passed to the model NOT being prepared by the model object.
         // They have been
         $old_assumption_concerning_value_preparation = $model
             ->get_assumption_concerning_values_already_prepared_by_model_object();
-        $model->assume_values_already_prepared_by_model_object(true);
+        $model->assume_values_already_prepared_by_model_object(EEM_Base::prepared_by_model_object);
         // does this model have an autoincrement PK?
         if ($model->has_primary_key_field()) {
             if ($model->get_primary_key_field()->is_auto_increment()) {
@@ -1925,10 +1816,8 @@ abstract class EE_Base_Class
      *
      * @return void
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws WP_Exception
      */
     protected function _update_cached_related_model_objs_fks()
     {
@@ -1959,10 +1848,8 @@ abstract class EE_Base_Class
      *
      * @return int ID of new model object on save; 0 on failure+
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws WP_Exception
      */
     public function save_new_cached_related_model_objs()
     {
@@ -2007,10 +1894,8 @@ abstract class EE_Base_Class
      *
      * @return EEM_Base | EEM_CPT_Base
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws Exception
      */
     public function get_model()
     {
@@ -2029,9 +1914,6 @@ abstract class EE_Base_Class
      * @param $classname
      * @return mixed bool|EE_Base_Class|EEM_CPT_Base
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     protected static function _get_object_from_entity_mapper($props_n_values, $classname)
@@ -2061,11 +1943,9 @@ abstract class EE_Base_Class
      * @param array  $date_formats      incoming date_formats in an array where the first value is the
      *                                  date_format and the second value is the time format
      * @return mixed (EE_Base_Class|bool)
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     protected static function _check_for_object($props_n_values, $classname, $timezone = '', $date_formats = [])
     {
@@ -2114,9 +1994,6 @@ abstract class EE_Base_Class
      * @param      $classname
      * @param null $timezone
      * @return EEM_Base
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -2146,10 +2023,8 @@ abstract class EE_Base_Class
      * @param null   $timezone
      * @return EEM_Base
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws Exception
      */
     protected static function _get_model_instance_with_name($model_classname, $timezone = '')
     {
@@ -2180,9 +2055,6 @@ abstract class EE_Base_Class
      *
      * @param null $classname
      * @return string
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -2208,9 +2080,6 @@ abstract class EE_Base_Class
      *
      * @return mixed, if the primary key is of type INT it'll be an int. Otherwise it could be a string
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function ID()
@@ -2230,6 +2099,7 @@ abstract class EE_Base_Class
      * @return bool
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      * @since   5.0.0.p
      */
     public function hasRelation($otherModelObjectOrID, string $relation_name): bool
@@ -2265,9 +2135,6 @@ abstract class EE_Base_Class
      * @param null   $cache_id
      * @return EE_Base_Class the object the relation was added to
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function _add_relation_to(
@@ -2346,9 +2213,6 @@ abstract class EE_Base_Class
      *                              or true if multiple entities removed
      *                              or false if nothing was cached
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function _remove_relation_to($otherObjectModelObjectOrID, $relation_name, $where_query = [])
@@ -2390,9 +2254,6 @@ abstract class EE_Base_Class
      *                                   https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md#0-where-conditions
      * @return EE_Base_Class
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function _remove_relations($relation_name, $where_query_params = [])
@@ -2435,17 +2296,15 @@ abstract class EE_Base_Class
      * EE_Registration objects which related to this event. Note: by default, we remove the "default query params"
      * because we want to get even deleted items etc.
      *
-     * @param string      $relation_name key in the model's _model_relations array
-     * @param array|null  $query_params  @see
-     *                              https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md#0-where-conditions
+     * @param string     $relation_name key in the model's _model_relations array
+     * @param array|null $query_params  @see
+     *                                  https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md#0-where-conditions
      * @return EE_Base_Class[]     Results not necessarily indexed by IDs, because some results might not have primary
-     *                              keys or might not be saved yet. Consider using EEM_Base::get_IDs() on these
-     *                              results if you want IDs
+     *                                  keys or might not be saved yet. Consider using EEM_Base::get_IDs() on these
+     *                                  results if you want IDs
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws WP_Exception
      */
     public function get_many_related($relation_name, $query_params = [])
     {
@@ -2496,9 +2355,6 @@ abstract class EE_Base_Class
      *                               that by the setting $distinct to TRUE;
      * @return int
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function count_related($relation_name, $query_params = [], $field_to_count = null, $distinct = false)
@@ -2525,9 +2381,6 @@ abstract class EE_Base_Class
      *                              (which doesn't make much sense, so you should probably change it)
      * @return int
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function sum_related($relation_name, $query_params = [], $field_to_sum = null)
@@ -2549,9 +2402,6 @@ abstract class EE_Base_Class
      *                              https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md
      * @return EE_Base_Class|null (not an array, a single object)
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function get_first_related(string $relation_name, array $query_params = []): ?EE_Base_Class
@@ -2617,10 +2467,8 @@ abstract class EE_Base_Class
      *                             https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md
      * @return int how many deleted
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws WP_Exception
      */
     public function delete_related($relation_name, $query_params = [])
     {
@@ -2650,10 +2498,8 @@ abstract class EE_Base_Class
      *                             https://github.com/eventespresso/event-espresso-core/tree/master/docs/G--Model-System/model-query-params.md
      * @return int how many deleted (including those soft deleted)
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
+     * @throws WP_Exception
      */
     public function delete_related_permanently($relation_name, $query_params = [])
     {
@@ -2717,9 +2563,6 @@ abstract class EE_Base_Class
      *
      * @return array
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function model_field_array()
@@ -2791,11 +2634,9 @@ abstract class EE_Base_Class
      * @param mixed  $previous_value
      * @return bool|int # of records updated (or BOOLEAN if we actually ended up inserting the extra meta row)
      *                  NOTE: if the values haven't changed, returns 0
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function update_extra_meta(string $meta_key, $meta_value, $previous_value = null)
     {
@@ -2829,11 +2670,9 @@ abstract class EE_Base_Class
      * @param mixed  $meta_value
      * @param bool   $unique
      * @return bool
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
+     * @throws WP_Exception
      */
     public function add_extra_meta(string $meta_key, $meta_value, bool $unique = false): bool
     {
@@ -2871,9 +2710,6 @@ abstract class EE_Base_Class
      * @param string $meta_key
      * @param mixed  $meta_value
      * @return int number of extra meta rows deleted
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      * @throws ReflectionException
      */
@@ -2950,9 +2786,6 @@ abstract class EE_Base_Class
      * @param bool $one_of_each_key
      * @return array
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function all_extra_meta_array(bool $one_of_each_key = true): array
@@ -2988,9 +2821,6 @@ abstract class EE_Base_Class
      *
      * @return string
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function name()
@@ -3016,9 +2846,6 @@ abstract class EE_Base_Class
      *
      * @return boolean
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function in_entity_map()
@@ -3033,9 +2860,6 @@ abstract class EE_Base_Class
      * Makes sure the fields and values on this model object are in-sync with what's in the database.
      *
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error if this model object isn't in the entity mapper (because then you should
      * just use what's in the entity mapper and refresh it) and WP_DEBUG is TRUE
      */
@@ -3080,10 +2904,8 @@ abstract class EE_Base_Class
      *          Also updates $field on this model object with the latest value from the database.
      * @return bool
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      * @throws ReflectionException
+     * @throws WP_Exception
      * @since 4.9.80.p
      */
     protected function updateFieldsInDB($fields, $new_value_sql)
@@ -3173,10 +2995,8 @@ abstract class EE_Base_Class
      *                                   another for the event meta table.)
      * @return bool
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      * @throws ReflectionException
+     * @throws WP_Exception
      * @since 4.9.80.p
      */
     public function adjustNumericFieldsInDb(array $fields_n_quantities)
@@ -3232,10 +3052,8 @@ abstract class EE_Base_Class
      * @param int    $quantity
      * @return bool
      * @throws EE_Error
-     * @throws InvalidArgumentException
-     * @throws InvalidDataTypeException
-     * @throws InvalidInterfaceException
      * @throws ReflectionException
+     * @throws WP_Exception
      * @since 4.9.80.p
      */
     public function incrementFieldConditionallyInDb(
@@ -3314,9 +3132,6 @@ abstract class EE_Base_Class
      *
      * @return array
      * @throws ReflectionException
-     * @throws InvalidArgumentException
-     * @throws InvalidInterfaceException
-     * @throws InvalidDataTypeException
      * @throws EE_Error
      */
     public function __sleep()
@@ -3339,7 +3154,7 @@ abstract class EE_Base_Class
         $this->_props_n_values_provided_in_constructor = [];
         $properties_to_serialize                       = get_object_vars($this);
         // don't serialize the model. It's big and that risks recursion
-        unset($properties_to_serialize['_model']);
+        unset($properties_to_serialize['_model'], $properties_to_serialize['_copying_values_from_db']);
         return array_keys($properties_to_serialize);
     }
 

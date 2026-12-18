@@ -14,16 +14,17 @@ use EE_Payment_Method;
 use EE_Registry;
 use EE_Submit_Input;
 use EE_Template_Layout;
-use EE_Text_Input;
 use EE_Transaction;
 use EED_PayPalCommerce;
 use EEH_HTML;
 use EEM_Payment_Method;
 use EventEspresso\core\services\loaders\LoaderFactory;
 use EventEspresso\core\services\request\Request;
+use EventEspresso\PaymentMethods\PayPalCommerce\api\PayPalApiFactory;
 use EventEspresso\PaymentMethods\PayPalCommerce\domain\Domain;
 use EventEspresso\PaymentMethods\PayPalCommerce\tools\currency\CurrencyManager;
 use EventEspresso\PaymentMethods\PayPalCommerce\tools\extra_meta\PayPalExtraMetaManager;
+use EventEspresso\PaymentMethods\PayPalCommerce\tools\tokens\TokenManager;
 use Exception;
 use ReflectionException;
 
@@ -68,7 +69,7 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
         $this->checkout_type = $payment_method->get_extra_meta(
             Domain::META_KEY_CHECKOUT_TYPE,
             true,
-            'express_checkout'
+            Domain::CHECKOUT_TYPE_EXPRESS
         );
         $pm_slug             = $payment_method->slug();
         $parameters          = array_replace_recursive(
@@ -136,16 +137,17 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                 'email',
             ]
         );
-        // Add PayPal Hosted Fields.
-        if (! empty($this->checkout_type) && $this->checkout_type !== 'express_checkout') {
+        $both_enabled = $this->checkout_type === Domain::CHECKOUT_TYPE_ALL;
+        // Card fields show for ACDC-only or both.
+        if ($both_enabled || $this->checkout_type === Domain::CHECKOUT_TYPE_PPCP) {
             $this->addAdvancedCardFields();
         }
-        // Add payment types separator, if both are enabled.
-        if ($this->checkout_type === 'all') {
+        // Separator only when both are shown.
+        if ($both_enabled) {
             $this->addTypesSeparator();
         }
-        // Add PayPal Buttons section.
-        if ($this->checkout_type !== 'ppcp') {
+        // PayPal buttons show for express checkout or both.
+        if ($both_enabled || $this->checkout_type === Domain::CHECKOUT_TYPE_EXPRESS) {
             $this->add_subsections(
                 [
                     'paypal_commerce_pm_form' => $this->addPayPalCheckout(),
@@ -153,7 +155,7 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
             );
         }
         // Exclude the rest billing form fields if the payment type is express checkout.
-        if ($this->checkout_type === 'express_checkout') {
+        if ($this->checkout_type === Domain::CHECKOUT_TYPE_EXPRESS) {
             $this->exclude(
                 [
                     'address',
@@ -210,7 +212,6 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
             return $billing_form;
         }
         // Make sure the billing form subsections have correct names.
-        $inputs = $billing_form->inputs_in_subsections();
         if (
             ! empty($request_params['process_form_submission'])
             && $request_params['process_form_submission'] === '1'
@@ -219,6 +220,9 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
             // Hide card info fields.
             $billing_form->exclude(
                 [
+                    'pp_card_number',
+                    'pp_expiration_date',
+                    'pp_card_cvv',
                     'pp_name_on_card',
                     'address',
                     'address2',
@@ -235,7 +239,7 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
 
 
     /**
-     * Add advanced card & debit card fields.
+     * Add advanced card and debit card fields.
      *
      * @return void
      * @throws EE_Error|ReflectionException
@@ -252,8 +256,8 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                         "$pm_slug-card-fields",
                         "",
                         'for="' . $pm_slug . '-card-number"'
-                    ) .
-                    EEH_HTML::p(
+                    )
+                    . EEH_HTML::p(
                         "",
                         "$pm_slug-card-number",
                         "card_field $pm_slug-card-fields"
@@ -266,8 +270,8 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                         "$pm_slug-card-fields",
                         "",
                         'for="' . $pm_slug . '-expiration-date"'
-                    ) .
-                    EEH_HTML::p(
+                    )
+                    . EEH_HTML::p(
                         "",
                         "$pm_slug-expiration-date",
                         "card_field $pm_slug-card-fields"
@@ -280,21 +284,26 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                         "$pm_slug-card-fields",
                         "",
                         'for="' . $pm_slug . '-cvv"'
-                    ) .
-                    EEH_HTML::p(
+                    )
+                    . EEH_HTML::p(
                         "",
                         "$pm_slug-cvv",
                         "card_field $pm_slug-card-fields"
                     )
                 ),
-                'pp_name_on_card'    => new EE_Text_Input(
-                    [
-                        'html_label_text' => esc_html__('Name On Card', 'event_espresso'),
-                        'html_id'         => $pm_slug . '-card-holder-name',
-                        'html_name'       => 'card-holder-name',
-                        'html_class'      => '',
-                        'required'        => true,
-                    ]
+                'pp_name_on_card'    => new EE_Form_Section_HTML(
+                    EEH_HTML::label(
+                        esc_html__('Name On Card', 'event_espresso'),
+                        "$pm_slug-card-name-lbl",
+                        "$pm_slug-card-fields",
+                        "",
+                        'for="' . $pm_slug . '-card-name"'
+                    )
+                    . EEH_HTML::p(
+                        "",
+                        "$pm_slug-card-name",
+                        "card_field $pm_slug-card-fields"
+                    )
                 ),
             ]
         );
@@ -331,8 +340,8 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                             ' ',
                             'eep-' . $this->paypal_pmt->slug() . '-payments-separator',
                             'eep-ppc-separator-line eep-left-floating'
-                        ) .
-                        EEH_HTML::div(
+                        )
+                        . EEH_HTML::div(
                             esc_html__(' or ', 'event_espresso'),
                             'eep-' . $this->paypal_pmt->slug() . '-separator-text',
                             'eep-ppc-separator-text1 eep-mid-floating'
@@ -433,14 +442,13 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
     public function addDataTagsToScript($tag, $handle): string
     {
         if ($handle === 'eea_paypal_commerce_js_lib') {
-            $bn_code  = PayPalExtraMetaManager::getPmOption($this->_pm_instance, Domain::META_KEY_BN_CODE);
-            $response = EED_PayPalCommerce::requestClientToken($this->paypal_pmt);
-            if (empty($response['client_token'])) {
-                return $tag;
+            $bn_code      = PayPalExtraMetaManager::getPmOption($this->_pm_instance, Domain::META_KEY_BN_CODE);
+            $client_token = TokenManager::getClientToken($this->paypal_pmt);
+            $attributes   = ' data-partner-attribution-id="' . esc_attr($bn_code) . '"';
+            if ($client_token) {
+                $attributes .= ' data-client-token="' . esc_attr($client_token) . '"';
             }
-            $client_token = $response['client_token'];
-            $attributes   = " data-partner-attribution-id=\"$bn_code\" data-client-token=\"$client_token\"";
-            $tag          = str_replace('></script>', $attributes . '></script>', $tag);
+            $tag = str_replace('></script>', $attributes . '></script>', $tag);
         }
         return $tag;
     }
@@ -456,47 +464,33 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
      */
     public function enqueue_js(): void
     {
-        // Setup default values
-        $client_id_key = Domain::META_KEY_CLIENT_ID;
-        $merchant_id   = false;
-        // Override the above if third party integration
-        if (EED_PayPalCommerce::isThirdParty($this->_pm_instance)) {
-            $client_id_key = Domain::META_KEY_PARTNER_CLIENT_ID;
-            $merchant_id   = PayPalExtraMetaManager::getPmOption(
-                $this->_pm_instance,
-                Domain::META_KEY_SELLER_MERCHANT_ID
-            );
-        }
-        // Setup query args
-        $url_params = [
-            'client-id'   => PayPalExtraMetaManager::getPmOption($this->_pm_instance, $client_id_key),
-            'currency'    => CurrencyManager::currencyCode(),
-            'components'  => implode(',', ['buttons', 'hosted-fields']),
-            'intent'      => 'capture',
-            'merchant-id' => $merchant_id,
-        ];
-        // Which funding methods are active?
-        $enabled_funding = $this->_pm_instance->get_extra_meta(
+        $is_third_party = PayPalApiFactory::isThirdParty($this->_pm_instance);
+        $client_id_key  = $is_third_party ? Domain::META_KEY_PARTNER_CLIENT_ID : Domain::META_KEY_CLIENT_ID;
+        $client_id      = PayPalExtraMetaManager::getPmOption($this->_pm_instance, $client_id_key);
+        $merchant_id    = $is_third_party
+            ? PayPalExtraMetaManager::getPmOption($this->_pm_instance, Domain::META_KEY_SELLER_MERCHANT_ID)
+            : '';
+        // Any funding source not enabled by the merchant should be disabled in the SDK.
+        $enabled_funding  = $this->_pm_instance->get_extra_meta(
             Domain::META_KEY_FUNDING_OPTIONS,
             true,
             Domain::FUNDING_OPTIONS
         );
-        if (! $enabled_funding || ! is_array($enabled_funding)) {
-            $enabled_funding = [];
-        }
-        // Any funding method not enabled should be disabled.
-        $disabled_funding = array_diff(Domain::FUNDING_OPTIONS, $enabled_funding);
-        // Any funding options disabled?
-        if (count($disabled_funding) > 0) {
-            $url_params['disable-funding'] = implode(',', $disabled_funding);
-        }
-        // Enqueue the PayPal JS
-        wp_enqueue_script(
-            'eea_paypal_commerce_js_lib',
-            add_query_arg($url_params, 'https://www.paypal.com/sdk/js'),
-            [],
-            null
+        $enabled_funding  = is_array($enabled_funding) ? $enabled_funding : [];
+        $disabled_funding = array_values(array_diff(Domain::FUNDING_OPTIONS, $enabled_funding));
+        // Build and enqueue the PayPal JS SDK.
+        $sdk_url = add_query_arg(
+            array_filter([
+                'client-id'       => $client_id,
+                'merchant-id'     => $merchant_id,
+                'currency'        => CurrencyManager::currencyCode(),
+                'intent'          => 'capture',
+                'components'      => 'buttons,card-fields',
+                'disable-funding' => $disabled_funding ? implode(',', $disabled_funding) : '',
+            ]),
+            'https://www.paypal.com/sdk/js'
         );
+        wp_enqueue_script('eea_paypal_commerce_js_lib', $sdk_url, [], null);
         wp_enqueue_script(
             'eea_paypal_commerce_js',
             EEP_PAYPAL_COMMERCE_URL . 'assets/js/paypal-commerce-payments.js',
@@ -528,7 +522,7 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
      */
     public function localizeParameters(): array
     {
-        // Also tell the script about each instance of this PM.
+        // Tell the script about each instance of this PM.
         $pm_versions            = [];
         $active_payment_methods = EEM_Payment_Method::instance()->get_all_active(
             EEM_Payment_Method::scope_cart,
@@ -553,7 +547,8 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
             'checkout_type'          => $this->checkout_type,
             'currency_sign'          => EE_Registry::instance()->CFG->currency->sign,
             'pp_order_nonce'         => wp_create_nonce(Domain::CAPTURE_ORDER_NONCE_NAME),
-            // The transaction ID is only used for logging errors.
+            'currency'               => CurrencyManager::currencyCode(),
+            // The transaction ID is only used for logging errors:
             'txn_id'                 => $transaction_id,
             'org_country'            => $org_country,
             'decimal_places'         => $decimal_places,
@@ -564,7 +559,7 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                 'event_espresso'
             ),
             'no_pm_error'            => esc_html__(
-                'It appears that PayPal Commerce checkout JavaScript was not loaded properly! Please refresh the page and try again or contact support. PayPal Commerce payments can\'t be processed.',
+                'PayPal is not available on this page right now. Please reload the page and try again.',
                 'event_espresso'
             ),
             'browser_not_supported'  => esc_html__(
@@ -575,17 +570,27 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                 'There was an error while trying to get the payment token. Please refresh the page and try again or contact support.',
                 'event_espresso'
             ),
-            'form_validation_notice' => esc_html__('Billing form information not valid.', 'event_espresso'),
+            'form_validation_notice' => esc_html__(
+                'Please check the billing details above and try again.',
+                'event_espresso'
+            ),
             'no_verification_token'  => esc_html__('Missing the Verification token.', 'event_espresso'),
             'error_response'         => esc_html__('Error response received', 'event_espresso'),
             'payment_error'          => esc_html__(
-                'There was an error with this payment. See the logs for details.',
+                'We could not complete your payment. Please try again, or choose another payment method.',
                 'event_espresso'
             ),
             'no_order_id'            => esc_html__('No Order ID found.', 'event_espresso'),
             'general_pp_error'       => esc_html__('PayPal form threw an error.', 'event_espresso'),
-            'hf_render_error'        => esc_html__('Hosted fields could not be rendered!', 'event_espresso'),
-            'pm_capture_error'       => esc_html__('Payment could not be captured!', 'event_espresso'),
+            'pp_canceled_msg'        => esc_html__('Payment process was canceled.', 'event_espresso'),
+            'cf_render_error'        => esc_html__(
+                'We could not load the card payment form. Please reload the page, or choose another payment method.',
+                'event_espresso'
+            ),
+            'pm_capture_error'       => esc_html__(
+                'We could not complete your card payment. Please check your card details and try again, or choose another payment method.',
+                'event_espresso'
+            ),
             'contact_support_msg'    => sprintf(
                 /* translators: %1$s: organization email, %2$s: the transaction ID */
                 esc_html__(
@@ -596,7 +601,7 @@ class BillingForm extends EE_Billing_Attendee_Info_Form
                 $transaction_id
             ),
             'not_acdc_eligible'      => esc_html__(
-                'This merchant is not eligible for Advanced Card Fields checkout type.',
+                'Card payments are not available for this event. Please choose another payment method.',
                 'event_espresso'
             ),
             'processor_response'     => esc_html__('Processor response: ', 'event_espresso'),

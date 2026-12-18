@@ -5,7 +5,7 @@ namespace EventEspresso\core\services\orm\model_field;
 use InvalidArgumentException;
 
 /**
- *  Constants for defining data types used within EE's Model Field Classes
+ * Constants for defining data types used within EE's Model Field Classes
  *
  * @since 5.0.25.p
  */
@@ -47,7 +47,7 @@ class SchemaType
 
 
     /**
-     * Validates the incoming string|array to ensure its an allowable type.
+     * Validates the incoming string|array to ensure it's an allowable type.
      *
      * @param string $schema_type
      * @throws InvalidArgumentException
